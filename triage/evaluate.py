@@ -6,7 +6,7 @@ from collections import Counter
 from .dataset import SOURCE_SUFFIXES, git
 from .metrics import summarize
 from .repo import Snapshots
-from .retrieve import content_and_path, content_bm25, path_bm25
+from .retrieve import content_and_path, content_bm25, content_path_history, history_bm25, path_bm25
 
 TEST_FRACTION = 0.3
 
@@ -25,11 +25,12 @@ def most_changed(snapshots: Snapshots, case: dict) -> list[str]:
 
 
 METHODS = {"most_changed_files": most_changed, "bm25_path": path_bm25, "bm25_content": content_bm25,
-           "bm25_content_plus_path": content_and_path}
+           "bm25_content_plus_path": content_and_path,
+           "bm25_history": history_bm25, "bm25_content_path_history": content_path_history}
 
 
 def main(repo_dir: str = "../dora", cases_path: str = "data/cases.jsonl", out: str = "results/baseline.json") -> None:
-    with open(cases_path) as handle:
+    with open(cases_path, encoding="utf-8") as handle:
         cases = [json.loads(line) for line in handle]
     dev, test = split(cases)
     snapshots = Snapshots(repo_dir)

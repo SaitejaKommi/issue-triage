@@ -3,3 +3,5 @@ __pycache__/
 data/issues.json
 data/prs.json
 .env
+.cache/
+.venv/

@@ -9,7 +9,7 @@ MAX_FILES = 10
 
 
 def git(repo_dir: str, *args: str) -> str:
-    return subprocess.run(["git", "-C", repo_dir, *args], check=True, capture_output=True, text=True, errors="replace").stdout
+    return subprocess.run(["git", "-C", repo_dir, *args], check=True, capture_output=True, encoding="utf-8", errors="replace").stdout
 
 
 def closing_references(text: str) -> set[int]:
@@ -55,7 +55,7 @@ def build(repo_dir: str, issues: list[dict], prs: list[dict]) -> list[dict]:
 
 
 def main(repo_dir: str = "../dora", data: str = "data") -> None:
-    with open(f"{data}/issues.json") as i, open(f"{data}/prs.json") as p:
+    with open(f"{data}/issues.json", encoding="utf-8") as i, open(f"{data}/prs.json", encoding="utf-8") as p:
         cases = build(repo_dir, json.load(i), json.load(p))
     with open(f"{data}/cases.jsonl", "w") as out:
         out.writelines(json.dumps(case) + "\n" for case in cases)

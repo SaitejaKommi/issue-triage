@@ -14,7 +14,7 @@ def names_a_gold_file(case: dict) -> bool:
 
 
 def main(repo_dir: str = "../dora") -> None:
-    with open("data/cases.jsonl") as handle:
+    with open("data/cases.jsonl", encoding="utf-8") as handle:
         _, test = split([json.loads(line) for line in handle])
     snapshots = Snapshots(repo_dir)
     report = {}
