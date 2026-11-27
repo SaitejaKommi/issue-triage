@@ -1,0 +1,66 @@
+"""Minimal client for any OpenAI-compatible chat API (Groq, Gemini, ...). Standard library only."""
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+
+PROVIDERS = {
+    "GROQ_API_KEY": ("https://api.groq.com/openai/v1", "openai/gpt-oss-120b"),
+    "GEMINI_API_KEY": ("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.8-flash"),
+}
+MAX_WAIT = 90
+
+
+class LLMError(RuntimeError):
+    """The API could not be reached or refused the request (not a bad model answer)."""
+
+
+class ChatClient:
+    def __init__(self, base_url: str, api_key: str, model: str, attempts: int = 6):
+        self.base_url, self.api_key, self.model, self.attempts = base_url.rstrip("/"), api_key, model, attempts
+        self.tokens = 0
+
+    def __call__(self, messages: list[dict]) -> str:
+        payload = json.dumps({"model": self.model, "messages": messages, "temperature": 0}).encode()
+        request = urllib.request.Request(
+            f"{self.base_url}/chat/completions", data=payload,
+            # Some providers block urllib's default User-Agent.
+            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json",
+                     "User-Agent": "issue-triage/0.1"})
+        for attempt in range(self.attempts):
+            try:
+                with urllib.request.urlopen(request, timeout=90) as response:
+                    body = json.load(response)
+                self.tokens += (body.get("usage") or {}).get("total_tokens", 0)
+                return body["choices"][0]["message"].get("content") or ""
+            except urllib.error.HTTPError as error:
+                detail = error.read().decode(errors="replace")[:300]
+                # The model produced output the provider rejected: a bad answer, not an outage.
+                if error.code == 400 and ("tool_use_failed" in detail or "json_validate_failed" in detail):
+                    return ""
+                if error.code not in (429, 500, 502, 503):
+                    raise LLMError(f"HTTP {error.code}: {detail}") from None
+                try:
+                    wait = float(error.headers.get("retry-after") or 5 * (attempt + 1))
+                except ValueError:
+                    wait = 5 * (attempt + 1)
+                if wait > MAX_WAIT:
+                    raise LLMError(f"Rate limited for {wait:.0f}s (daily quota?): {detail}") from None
+            except (urllib.error.URLError, TimeoutError) as error:
+                detail, wait = str(error), 5 * (attempt + 1)
+            if attempt < self.attempts - 1:
+                time.sleep(wait)
+        raise LLMError(f"Gave up after {self.attempts} attempts: {detail}")
+
+
+def client_from_env(environ=os.environ) -> ChatClient | None:
+    """LLM_API_KEY + LLM_BASE_URL + LLM_MODEL, or just GROQ_API_KEY / GEMINI_API_KEY."""
+    if environ.get("LLM_API_KEY"):
+        if not (environ.get("LLM_BASE_URL") and environ.get("LLM_MODEL")):
+            raise LLMError("LLM_API_KEY also needs LLM_BASE_URL and LLM_MODEL")
+        return ChatClient(environ["LLM_BASE_URL"], environ["LLM_API_KEY"], environ["LLM_MODEL"])
+    for variable, (base_url, model) in PROVIDERS.items():
+        if environ.get(variable):
+            return ChatClient(base_url, environ[variable], environ.get("LLM_MODEL") or model)
+    return None

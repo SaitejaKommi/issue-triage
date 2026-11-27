@@ -1,0 +1,9 @@
+.git
+.venv
+.cache
+data
+results
+tests
+*.txt
+!requirements*.txt
+__pycache__

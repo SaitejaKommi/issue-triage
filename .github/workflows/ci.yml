@@ -11,7 +11,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pytest numpy
+      - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q
       - name: Fetch dora-rs at the pinned commit
         run: |
@@ -21,3 +21,15 @@ jobs:
         run: |
           python -m triage.evaluate
           python -m triage.gate results/baseline.json
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t issue-triage .
+      - name: Smoke test the container
+        run: |
+          docker run -d --name app -p 8000:8000 issue-triage
+          curl --retry 30 --retry-delay 2 --retry-all-errors -fsS http://localhost:8000/health || { docker logs app; exit 1; }
+          curl -fsS -X POST http://localhost:8000/api/triage -H 'content-type: application/json' \
+            -d '{"title":"daemon does not stop a node"}' | grep -q '"files"'

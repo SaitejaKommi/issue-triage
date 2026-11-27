@@ -2,7 +2,7 @@
 
 Given a new GitHub issue, rank the source files most likely to need changing. Evaluated on the history of [dora-rs](https://github.com/dora-rs/dora).
 
-**Status:** BM25, embedding, hybrid and reranked retrieval are measured. Hybrid (BM25 + embeddings) is the chosen pipeline. The agent and API are not built.
+**Status:** BM25, embedding, hybrid and reranked retrieval are measured. Hybrid (BM25 + embeddings) is the chosen pipeline. The agent, API and web page are built and tested with a stand-in model; the agent has not been measured with a real LLM yet.
 
 ## Results (test split: newest 125 of 414 issues)
 
@@ -94,8 +94,35 @@ python -m triage.evaluate_semantic --split test   # once, after choices are fixe
 
 Models: `BAAI/bge-small-en-v1.5` (embeddings) and `cross-encoder/ms-marco-MiniLM-L-6-v2` (reranker). Files are split into 60-line chunks (first 20 per file).
 
+## Web app
+
+```bash
+pip install -r requirements.txt
+python -m uvicorn triage.api:app            # then open http://localhost:8000
+```
+
+Set `DORA_REPO` to your dora checkout (default `../dora`). `RETRIEVER=hybrid` needs `requirements-ml.txt`; the default is BM25. `GET /health` and `POST /api/triage` (`{"issue": 123}` or `{"title": "...", "body": "..."}`, plus `"agent": true`).
+
+```bash
+docker build -t issue-triage . && docker run -p 8000:8000 issue-triage
+```
+
+## Agent
+
+The agent gets the top 10 retrieved files with a few matching lines each, may read 40 lines at a time (at most 5 model calls), and returns up to 5 files with one quoted line each. Every quote is checked against the source; quotes that are not in the file are marked. Its only actions are reading files in the snapshot, because issue text is untrusted.
+
+Set `GROQ_API_KEY` or `GEMINI_API_KEY` (or `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` for another OpenAI-compatible API). Never commit a key.
+
+```bash
+python -m triage.evaluate_agent --sample 3                   # check it works (dev)
+python -m triage.evaluate_agent --split test --sample 30     # once; rerun to continue after a quota stop
+python -m triage.significance                                # hybrid vs BM25 on test, paired bootstrap
+```
+
+A case uses roughly 9,000 input tokens when the agent reads three times (estimated from prompt length), so free tiers may need more than one day.
+
 ## Next
 
-1. An agent that reads candidate files and cites evidence.
-2. API, container and live demo.
-3. Significance testing and feedback from maintainers.
+1. Measure the agent against retrieval alone on the same cases.
+2. Live demo.
+3. Feedback from maintainers.

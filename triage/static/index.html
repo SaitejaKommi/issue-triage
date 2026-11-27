@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>issue-triage: which files does this issue touch?</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --accent: #2563eb; }
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 16px; }
+  input, textarea { font: inherit; width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; }
+  label { display: block; margin: 12px 0 4px; font-weight: 600; }
+  button { font: inherit; padding: 8px 18px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .row { display: flex; gap: 16px; align-items: center; margin-top: 14px; }
+  .row label { margin: 0; font-weight: 400; }
+  .row input { width: auto; }
+  li { margin: 12px 0; }
+  code, pre { font-family: ui-monospace, monospace; font-size: 13px; }
+  pre { margin: 4px 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; }
+  .muted { opacity: .7; }
+</style>
+</head>
+<body>
+<h1>issue-triage</h1>
+<p class="muted">Ranks the dora-rs source files an issue most likely needs changed.</p>
+<form id="form">
+  <label for="issue">dora-rs issue number</label>
+  <input id="issue" type="number" min="1" placeholder="or fill in the title and body below">
+  <label for="title">Title</label>
+  <input id="title" maxlength="300">
+  <label for="body">Body</label>
+  <textarea id="body" rows="6" maxlength="20000"></textarea>
+  <div class="row">
+    <button id="go">Find files</button>
+    <label><input id="agent" type="checkbox" disabled> use the LLM agent</label>
+  </div>
+</form>
+<p id="status" role="status" class="muted"></p>
+<ol id="results"></ol>
+<script>
+const $ = id => document.getElementById(id);
+// textContent only: issue text and repository content are untrusted.
+const add = (parent, tag, text) => { const node = document.createElement(tag); node.textContent = text; parent.append(node); return node; };
+fetch("/health").then(r => r.json()).then(h => { $("agent").disabled = !h.agent; });
+$("form").addEventListener("submit", async event => {
+  event.preventDefault();
+  $("go").disabled = true; $("status").textContent = "Searching..."; $("results").replaceChildren();
+  try {
+    const response = await fetch("/api/triage", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ issue: Number($("issue").value) || null, title: $("title").value, body: $("body").value, agent: $("agent").checked }) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Invalid input");
+    $("status").textContent = `${data.title} | ${data.agent ? "agent over " : ""}${data.method} | commit ${data.commit.slice(0, 8)}${data.note ? " | " + data.note : ""}`;
+    for (const file of data.files) {
+      const item = add($("results"), "li", "");
+      const link = add(item, "a", file.path);
+      link.href = `https://github.com/dora-rs/dora/blob/${data.commit}/${file.path.split("/").map(encodeURIComponent).join("/")}`
+        + (file.evidence && file.evidence.line ? `#L${file.evidence.line}` : "");
+      link.target = "_blank"; link.rel = "noopener";
+      if (file.evidence) {
+        add(item, "div", file.evidence.reason);
+        add(item, "pre", file.evidence.quote);
+        add(item, "div", file.evidence.verified ? `quote found at line ${file.evidence.line}` : "quote NOT found in the file").className = "muted";
+      } else if (file.matches) {
+        add(item, "pre", file.matches);
+      }
+    }
+  } catch (error) {
+    $("status").textContent = error.message;
+  } finally {
+    $("go").disabled = false;
+  }
+});
+</script>
+</body>
+</html>
