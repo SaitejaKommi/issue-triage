@@ -117,7 +117,7 @@ docker build -t issue-triage . && docker run -p 8000:8000 issue-triage
 
 ## Agent
 
-The agent gets the top 10 retrieved files with a few matching lines each, may read 40 lines at a time (at most 5 model calls), and returns up to 5 files with one quoted line each. Every quote is checked against the source; quotes that are not in the file are marked. Its only actions are reading files in the snapshot, because issue text is untrusted.
+The agent gets the top 10 retrieved files with a few matching lines each, may read 40 lines at a time (at most 4 reads, then one fresh call that must answer), and returns up to 5 files with one quoted line each. Every quote is checked against the source; quotes that are not in the file are marked. Its only actions are reading files in the snapshot, because issue text is untrusted.
 
 Set `GROQ_API_KEY` or `GEMINI_API_KEY` (or `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` for another OpenAI-compatible API). Never commit a key.
 

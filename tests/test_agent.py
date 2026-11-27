@@ -175,6 +175,7 @@ def test_last_call_forces_the_answer_tool(repo):
 
         def __call__(self, messages):
             self.forced.append(self.force_tool)
+            self.last = list(messages)
             if self.force_tool == "answer":
                 return answer("daemon.rs", "spawn_node_process();")
             return '{"action": "read", "path": "daemon.rs"}'
@@ -188,3 +189,32 @@ def test_locate_accepts_a_typed_backslash_n_but_keeps_real_escapes():
     assert locate('todo!("Only UInt8.\\n        The ultimate solution")', text) == 1
     assert locate('print("a\\nb value");', text) == 3
     assert locate('todo!("Only UInt16.\\n The ultimate")', text) is None
+
+
+def test_final_call_is_a_fresh_conversation_and_never_reads(repo):
+    seen = []
+
+    def stubborn(messages):
+        seen.append(list(messages))
+        return '{"action": "read", "path": "daemon.rs"}'
+
+    result = run_agent(repo, CASE, ["daemon.rs"], stubborn)
+    final = seen[-1]
+    assert len(final) == 2 and "LINES READ SO FAR" in final[1]["content"] and "spawn_node_process" in final[1]["content"]
+    assert len(result["steps"]) == 4 and not result["answered"]
+    assert result["rejected"][-1]["reason"] == "asked to read on the final call"
+
+
+def test_forced_tool_is_the_only_one_offered(monkeypatch):
+    sent = []
+
+    def respond(request, timeout):
+        sent.append(json.loads(request.data))
+        return io.BytesIO(json.dumps({"choices": [{"message": {"content": "x"}}]}).encode())
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", respond)
+    client = llm.client_from_env({"GROQ_API_KEY": "k"}, tools=TOOLS)
+    client.force_tool = "answer"
+    client([])
+    assert [t["function"]["name"] for t in sent[0]["tools"]] == ["answer"]
+    assert sent[0]["tool_choice"]["function"]["name"] == "answer"

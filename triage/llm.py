@@ -28,7 +28,9 @@ class ChatClient:
         self.last_rejection = ""
         payload = {"model": self.model, "messages": messages, "temperature": 0}
         if self.tools:
-            payload["tools"] = self.tools
+            # When one tool is forced, it is also the only one offered.
+            payload["tools"] = [t for t in self.tools
+                                if not self.force_tool or t["function"]["name"] == self.force_tool]
             if self.force_tool:
                 payload["tool_choice"] = {"type": "function", "function": {"name": self.force_tool}}
         request = urllib.request.Request(
