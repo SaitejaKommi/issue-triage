@@ -45,3 +45,4 @@ def test_all_methods_run_and_find_the_file(repo, tmp_path_factory):
         report = run(cases, Snapshots(repo), encode, score_pairs, cache)
         assert {name: row["hit@5"] for name, row in report.items()} == dict.fromkeys(report, 1.0)
         assert report["hybrid_reranked"]["mrr"] == 1.0
+        assert report["hybrid"]["names_none"]["n"] == 1  # the issue never mentions daemon.rs

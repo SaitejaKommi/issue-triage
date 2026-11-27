@@ -2,7 +2,7 @@
 
 Given a new GitHub issue, rank the source files most likely to need changing. Evaluated on the history of [dora-rs](https://github.com/dora-rs/dora).
 
-**Status:** keyword baseline and evaluation are measured. Embedding and reranking code is written and tested with stand-in models, but **has not been run with real models yet**. The agent and API are not built.
+**Status:** BM25, embedding, hybrid and reranked retrieval are measured on the dev split. Hybrid is the chosen pipeline; its test score is pending. The agent and API are not built.
 
 ## Results (test split: newest 125 of 414 issues)
 
@@ -53,7 +53,18 @@ pip install pytest && python -m pytest
 
 To rebuild the data: `GITHUB_TOKEN=... python -m triage.fetch && python -m triage.dataset`
 
-## Embeddings and reranking (results pending)
+## Embeddings and reranking
+
+Dev split (289 issues):
+
+| Method | hit@5 | recall@5 | recall@10 | MRR |
+|---|---|---|---|---|
+| BM25 (contents + paths) | 0.844 | 0.702 | 0.806 | 0.701 |
+| Embeddings | 0.810 | 0.658 | 0.767 | 0.642 |
+| **Hybrid** | **0.882** | **0.733** | **0.838** | **0.733** |
+| Hybrid + cross-encoder reranker | 0.689 | 0.536 | 0.684 | 0.498 |
+
+**Decision (made on dev, before running test):** keep hybrid and drop the reranker. A possible reason for the drop is that the reranker was trained on web search passages, not code; this has not been verified.
 
 ```bash
 python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
@@ -67,7 +78,6 @@ Models: `BAAI/bge-small-en-v1.5` (embeddings) and `cross-encoder/ms-marco-MiniLM
 
 ## Next
 
-1. Run the embedding and reranking comparison, especially on the 21 hard cases.
-2. Decide which pipeline to keep.
-3. An agent that reads candidate files and cites evidence.
-4. API, container and live demo.
+1. Report hybrid on the test split, including issues that name no changed file.
+2. An agent that reads candidate files and cites evidence.
+3. API, container and live demo.

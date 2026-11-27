@@ -2,6 +2,7 @@
 import argparse
 import json
 
+from .analyze import names_a_gold_file
 from .evaluate import split
 from .metrics import summarize
 from .repo import Snapshots
@@ -21,6 +22,9 @@ def run(cases: list[dict], snapshots: Snapshots, encode, score_pairs, cache_dir:
             if number % 10 == 0:
                 print(f"  {name}: {number}/{len(cases)}", flush=True)
         report[name] = {"n": len(cases), **{k: round(v, 3) for k, v in summarize(runs).items()}}
+        hard = [result for result, case in zip(runs, cases) if not names_a_gold_file(case)]
+        if hard:
+            report[name]["names_none"] = {"n": len(hard), **{k: round(v, 3) for k, v in summarize(hard).items()}}
         print(name, report[name], flush=True)
     return report
 
