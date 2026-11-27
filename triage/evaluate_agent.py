@@ -30,11 +30,14 @@ def evaluate(cases: list[dict], snapshots: Snapshots, retrieve, complete, log_pa
             ranked = retrieve(case)
             result = run_agent(snapshots, case, ranked, complete)
             row = {"issue": case["issue"], "retriever": ranked[:10], "agent": result["ranked"][:10],
-                   "evidence": result["evidence"], "steps": result["steps"], "answered": result["answered"]}
+                   "evidence": result["evidence"], "steps": result["steps"], "answered": result["answered"], "rejected": result["rejected"]}
             done[case["issue"]] = row
             log.write(json.dumps(row) + "\n")
             log.flush()
-            print(f"  {number}/{len(cases)} issue #{case['issue']}", flush=True)
+            status = "answered" if result["answered"] else "NO ANSWER"
+            print(f"  {number}/{len(cases)} issue #{case['issue']} {status}", flush=True)
+            if not result["answered"] and result["rejected"]:
+                print(f"    last rejected reply: {result['rejected'][-1]}", flush=True)
     return report([(done[c["issue"]], c["files"]) for c in cases if c["issue"] in done])
 
 

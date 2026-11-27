@@ -20,8 +20,10 @@ class ChatClient:
     def __init__(self, base_url: str, api_key: str, model: str, attempts: int = 6):
         self.base_url, self.api_key, self.model, self.attempts = base_url.rstrip("/"), api_key, model, attempts
         self.tokens = 0
+        self.last_rejection = ""
 
     def __call__(self, messages: list[dict]) -> str:
+        self.last_rejection = ""
         payload = json.dumps({"model": self.model, "messages": messages, "temperature": 0}).encode()
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions", data=payload,
@@ -35,10 +37,13 @@ class ChatClient:
                 self.tokens += (body.get("usage") or {}).get("total_tokens", 0)
                 return body["choices"][0]["message"].get("content") or ""
             except urllib.error.HTTPError as error:
-                detail = error.read().decode(errors="replace")[:300]
+                text = error.read().decode(errors="replace")
+                detail = text[:300]
                 # The model produced output the provider rejected: a bad answer, not an outage.
                 if error.code == 400 and ("tool_use_failed" in detail or "json_validate_failed" in detail):
-                    return ""
+                    # Keep what the model tried to say; it is often a usable action in tool-call form.
+                    self.last_rejection = detail
+                    return _failed_generation(text)
                 if error.code not in (429, 500, 502, 503):
                     raise LLMError(f"HTTP {error.code}: {detail}") from None
                 try:
@@ -52,6 +57,13 @@ class ChatClient:
             if attempt < self.attempts - 1:
                 time.sleep(wait)
         raise LLMError(f"Gave up after {self.attempts} attempts: {detail}")
+
+
+def _failed_generation(text: str) -> str:
+    try:
+        return str(json.loads(text)["error"].get("failed_generation") or "")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return ""
 
 
 def client_from_env(environ=os.environ) -> ChatClient | None:

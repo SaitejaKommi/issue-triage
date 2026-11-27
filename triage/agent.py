@@ -41,7 +41,12 @@ def parse_action(reply: str) -> dict | None:
                 value, _ = decoder.raw_decode(reply[start:])
             except json.JSONDecodeError:
                 continue
-            if isinstance(value, dict) and value.get("action") in ("read", "answer"):
+            if not isinstance(value, dict):
+                continue
+            # Tool-call form: {"name": "read", "arguments": {...}}
+            if isinstance(value.get("arguments"), dict):
+                value = {"action": str(value.get("name", "")).split(".")[-1], **value["arguments"]}
+            if value.get("action") in ("read", "answer"):
                 return value
     return None
 
@@ -64,7 +69,11 @@ def run_agent(snapshots: Snapshots, case: dict, ranked: list[str], complete) -> 
     listing = "\n".join(f"{path} ({len(texts[path].splitlines())} lines)\n{preview(texts[path], query)}" for path in candidates)
     messages = [{"role": "system", "content": SYSTEM},
                 {"role": "user", "content": f"ISSUE:\n{issue}\n\nCANDIDATE FILES (from search, best first):\n{listing}"}]
-    steps, evidence = [], []
+    steps, evidence, rejected = [], [], []
+
+    def reject(reply: str, reason: str) -> None:
+        provider = getattr(complete, "last_rejection", "")
+        rejected.append({"reason": reason, "reply": reply[:300], "provider": provider})
     for step in range(1, MAX_STEPS + 1):
         if step == MAX_STEPS:
             messages.append({"role": "user", "content": "No reads left. Reply with the answer object now."})
@@ -72,12 +81,14 @@ def run_agent(snapshots: Snapshots, case: dict, ranked: list[str], complete) -> 
         messages.append({"role": "assistant", "content": reply})
         action = parse_action(reply)
         if action is None:
+            reject(reply, "not a JSON action")
             messages.append({"role": "user", "content": "That was not a valid JSON action. Try again."})
             continue
         if action["action"] == "answer":
             evidence = _check(action.get("files"), files, snapshots, case)
             if evidence:
                 break
+            reject(reply, "answer named no file in the repository")
             messages.append({"role": "user", "content": "The answer had no file from this repository. Try again."})
             continue
         path, line = action.get("path"), action.get("line", 1)
@@ -91,7 +102,8 @@ def run_agent(snapshots: Snapshots, case: dict, ranked: list[str], complete) -> 
         messages.append({"role": "user", "content": observation})
     picked = [item["path"] for item in evidence]
     return {"ranked": picked + [path for path in ranked if path not in picked],
-            "evidence": evidence, "steps": steps, "answered": bool(evidence)}
+            "evidence": evidence, "steps": steps, "answered": bool(evidence),
+            "rejected": rejected}
 
 
 def _read(snapshots: Snapshots, files: dict[str, str], paths: list[str]) -> list[str]:

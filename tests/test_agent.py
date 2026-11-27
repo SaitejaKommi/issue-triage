@@ -111,3 +111,25 @@ def test_client_retries_rate_limit_then_reports_daily_quota(monkeypatch):
     assert client([]) == "hi" and client.tokens == 7
     with pytest.raises(llm.LLMError, match="daily quota"):
         client([])
+
+
+def test_tool_call_form_is_accepted():
+    reply = '{"name": "functions.read", "arguments": {"path": "a.rs", "line": 3}}'
+    assert parse_action(reply) == {"action": "read", "path": "a.rs", "line": 3}
+
+
+def test_rejected_tool_call_keeps_the_generation(monkeypatch):
+    body = {"error": {"code": "tool_use_failed", "failed_generation": '{"name": "read", "arguments": {}}'}}
+
+    def refuse(request, timeout):
+        raise urllib.error.HTTPError("u", 400, "bad", {}, io.BytesIO(json.dumps(body).encode()))
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", refuse)
+    client = llm.ChatClient("http://x", "k", "m")
+    assert parse_action(client([]))["action"] == "read"
+    assert "tool_use_failed" in client.last_rejection
+
+
+def test_agent_records_why_replies_were_unusable(repo):
+    result = run_agent(repo, CASE, ["daemon.rs"], lambda messages: "I cannot help")
+    assert not result["answered"] and result["rejected"][-1]["reply"] == "I cannot help"
