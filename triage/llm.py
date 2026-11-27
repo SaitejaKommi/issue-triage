@@ -20,6 +20,7 @@ class ChatClient:
     def __init__(self, base_url: str, api_key: str, model: str, attempts: int = 6, tools: list | None = None):
         self.base_url, self.api_key, self.model, self.attempts = base_url.rstrip("/"), api_key, model, attempts
         self.tools = tools
+        self.force_tool: str | None = None  # name of the one tool the next call must use
         self.tokens = 0
         self.last_rejection = ""
 
@@ -28,6 +29,8 @@ class ChatClient:
         payload = {"model": self.model, "messages": messages, "temperature": 0}
         if self.tools:
             payload["tools"] = self.tools
+            if self.force_tool:
+                payload["tool_choice"] = {"type": "function", "function": {"name": self.force_tool}}
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions", data=json.dumps(payload).encode(),
             # Some providers block urllib's default User-Agent.

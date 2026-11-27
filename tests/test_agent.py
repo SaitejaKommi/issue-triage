@@ -166,3 +166,25 @@ def test_bare_answer_arguments_from_the_real_failure(repo):
     reply = '{\n "files": [{"path": "daemon.rs", "quote": "spawn_node_process();", "reason": "r"}]\n}'
     result = run_agent(repo, CASE, ["cli.rs", "daemon.rs"], scripted(reply))
     assert result["answered"] and result["ranked"][0] == "daemon.rs" and not result["rejected"]
+
+
+def test_last_call_forces_the_answer_tool(repo):
+    class Reader:
+        force_tool = "stale"
+        forced = []
+
+        def __call__(self, messages):
+            self.forced.append(self.force_tool)
+            if self.force_tool == "answer":
+                return answer("daemon.rs", "spawn_node_process();")
+            return '{"action": "read", "path": "daemon.rs"}'
+
+    result = run_agent(repo, CASE, ["daemon.rs"], Reader())
+    assert result["answered"] and Reader.forced == [None] * 4 + ["answer"]
+
+
+def test_locate_accepts_a_typed_backslash_n_but_keeps_real_escapes():
+    text = 'todo!("Only UInt8.\n        The ultimate solution")\nprint("a\\nb value");\n'
+    assert locate('todo!("Only UInt8.\\n        The ultimate solution")', text) == 1
+    assert locate('print("a\\nb value");', text) == 3
+    assert locate('todo!("Only UInt16.\\n The ultimate")', text) is None

@@ -74,6 +74,12 @@ def parse_action(reply: str) -> dict | None:
 
 def locate(quote: str, text: str) -> int | None:
     """Line where `quote` starts, ignoring whitespace and line breaks; None if it is not in the file."""
+    found = _find(quote, text)
+    # Models sometimes type a line break as the two characters backslash-n.
+    return found if found is not None or "\\n" not in quote else _find(quote.replace("\\n", "\n"), text)
+
+
+def _find(quote: str, text: str) -> int | None:
     wanted = " ".join(re.sub(r"^\s*\d+:\s", "", quote).split())
     if len(wanted) < MIN_QUOTE:
         return None
@@ -103,6 +109,8 @@ def run_agent(snapshots: Snapshots, case: dict, ranked: list[str], complete) -> 
         provider = getattr(complete, "last_rejection", "")
         rejected.append({"reason": reason, "reply": reply[:300], "provider": provider})
     for step in range(1, MAX_STEPS + 1):
+        if hasattr(complete, "force_tool"):
+            complete.force_tool = "answer" if step == MAX_STEPS else None
         if step == MAX_STEPS:
             messages.append({"role": "user", "content": "No reads left. Call answer now."})
         reply = complete(messages)
@@ -125,7 +133,7 @@ def run_agent(snapshots: Snapshots, case: dict, ranked: list[str], complete) -> 
         else:
             lines = _read(snapshots, files, [path])[0].splitlines()
             line = line if isinstance(line, int) and 1 <= line <= max(len(lines), 1) else 1
-            observation = numbered(lines, line, READ_LINES)
+            observation = f"{numbered(lines, line, READ_LINES)}\n({MAX_STEPS - step - 1} reads left)"
             steps.append(f"read {path}:{line}")
         messages.append({"role": "user", "content": observation})
     picked = [item["path"] for item in evidence]
