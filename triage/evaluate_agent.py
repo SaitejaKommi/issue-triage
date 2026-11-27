@@ -3,7 +3,7 @@ import argparse
 import json
 import os
 
-from .agent import run_agent
+from .agent import TOOLS, run_agent
 from .evaluate import split
 from .llm import LLMError, client_from_env
 from .metrics import summarize
@@ -59,7 +59,7 @@ def main() -> None:
     parser.add_argument("--sample", type=int, default=30, help="number of cases")
     parser.add_argument("--retriever", choices=("bm25", "hybrid"), default="hybrid")
     args = parser.parse_args()
-    complete = client_from_env()
+    complete = client_from_env(tools=TOOLS)
     if complete is None:
         raise SystemExit("Set GROQ_API_KEY or GEMINI_API_KEY first.")
     with open("data/cases.jsonl", encoding="utf-8") as handle:

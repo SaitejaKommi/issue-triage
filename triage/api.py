@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from .agent import TOOLS
 from .llm import LLMError, client_from_env
 from .service import Triager
 
@@ -52,7 +53,7 @@ def triager_from_env() -> Triager:
         from .semantic import EmbeddingIndex, load_models
 
         index = EmbeddingIndex(Snapshots(repo), load_models()[0], ".cache/embeddings")
-    return Triager(repo, index, client_from_env())
+    return Triager(repo, index, client_from_env(tools=TOOLS))
 
 
 def create_app(make_triager=triager_from_env) -> FastAPI:

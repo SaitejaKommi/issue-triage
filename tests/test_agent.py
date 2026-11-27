@@ -6,7 +6,7 @@ import urllib.error
 import pytest
 
 from triage import llm
-from triage.agent import locate, parse_action, run_agent
+from triage.agent import TOOLS, locate, parse_action, run_agent
 from triage.evaluate_agent import evaluate, sample
 from triage.repo import Snapshots
 from triage.significance import bootstrap
@@ -133,3 +133,30 @@ def test_rejected_tool_call_keeps_the_generation(monkeypatch):
 def test_agent_records_why_replies_were_unusable(repo):
     result = run_agent(repo, CASE, ["daemon.rs"], lambda messages: "I cannot help")
     assert not result["answered"] and result["rejected"][-1]["reply"] == "I cannot help"
+
+
+def test_real_tool_calls_become_actions_and_tools_are_sent(monkeypatch):
+    sent = []
+    call = {"function": {"name": "read", "arguments": '{"path": "a.rs"}'}}
+    body = {"choices": [{"message": {"content": None, "tool_calls": [call]}, "finish_reason": "tool_calls"}]}
+
+    def respond(request, timeout):
+        sent.append(json.loads(request.data))
+        return io.BytesIO(json.dumps(body).encode())
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", respond)
+    client = llm.client_from_env({"GROQ_API_KEY": "k"}, tools=TOOLS)
+    assert parse_action(client([])) == {"path": "a.rs", "action": "read"}
+    assert [t["function"]["name"] for t in sent[0]["tools"]] == ["read", "answer"]
+
+
+def test_aliased_tool_names_from_the_real_failure():
+    reply = '{"name": "repo_browser.open_file", "arguments": {"path":"a.rs","line_start":5,"line_end":200}}'
+    action = parse_action(reply)
+    assert action["action"] == "read" and action["line"] == 5
+
+
+def test_locate_handles_quotes_spanning_lines_and_line_numbers():
+    text = "fn f() {\n    if let Some(max) = self.max_size\n        && entry.len() > max {\n"
+    assert locate("if let Some(max) = self.max_size && entry.len() > max {", text) == 2
+    assert locate("3: && entry.len() > max {", text) == 3

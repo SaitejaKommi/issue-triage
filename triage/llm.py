@@ -17,16 +17,19 @@ class LLMError(RuntimeError):
 
 
 class ChatClient:
-    def __init__(self, base_url: str, api_key: str, model: str, attempts: int = 6):
+    def __init__(self, base_url: str, api_key: str, model: str, attempts: int = 6, tools: list | None = None):
         self.base_url, self.api_key, self.model, self.attempts = base_url.rstrip("/"), api_key, model, attempts
+        self.tools = tools
         self.tokens = 0
         self.last_rejection = ""
 
     def __call__(self, messages: list[dict]) -> str:
         self.last_rejection = ""
-        payload = json.dumps({"model": self.model, "messages": messages, "temperature": 0}).encode()
+        payload = {"model": self.model, "messages": messages, "temperature": 0}
+        if self.tools:
+            payload["tools"] = self.tools
         request = urllib.request.Request(
-            f"{self.base_url}/chat/completions", data=payload,
+            f"{self.base_url}/chat/completions", data=json.dumps(payload).encode(),
             # Some providers block urllib's default User-Agent.
             headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json",
                      "User-Agent": "issue-triage/0.1"})
@@ -35,7 +38,7 @@ class ChatClient:
                 with urllib.request.urlopen(request, timeout=90) as response:
                     body = json.load(response)
                 self.tokens += (body.get("usage") or {}).get("total_tokens", 0)
-                return body["choices"][0]["message"].get("content") or ""
+                return self._reply(body["choices"][0])
             except urllib.error.HTTPError as error:
                 text = error.read().decode(errors="replace")
                 detail = text[:300]
@@ -59,6 +62,21 @@ class ChatClient:
         raise LLMError(f"Gave up after {self.attempts} attempts: {detail}")
 
 
+    def _reply(self, choice: dict) -> str:
+        """Message text, or the first tool call written as {"name": ..., "arguments": {...}}."""
+        message = choice.get("message") or {}
+        for call in message.get("tool_calls") or []:
+            try:
+                function = call["function"]
+                return json.dumps({"name": function["name"], "arguments": json.loads(function["arguments"] or "{}")})
+            except (KeyError, TypeError, ValueError):
+                continue
+        content = message.get("content") or ""
+        if not content:
+            self.last_rejection = f"empty reply, finish_reason={choice.get('finish_reason')}"
+        return content
+
+
 def _failed_generation(text: str) -> str:
     try:
         return str(json.loads(text)["error"].get("failed_generation") or "")
@@ -66,13 +84,13 @@ def _failed_generation(text: str) -> str:
         return ""
 
 
-def client_from_env(environ=os.environ) -> ChatClient | None:
+def client_from_env(environ=os.environ, tools: list | None = None) -> ChatClient | None:
     """LLM_API_KEY + LLM_BASE_URL + LLM_MODEL, or just GROQ_API_KEY / GEMINI_API_KEY."""
     if environ.get("LLM_API_KEY"):
         if not (environ.get("LLM_BASE_URL") and environ.get("LLM_MODEL")):
             raise LLMError("LLM_API_KEY also needs LLM_BASE_URL and LLM_MODEL")
-        return ChatClient(environ["LLM_BASE_URL"], environ["LLM_API_KEY"], environ["LLM_MODEL"])
+        return ChatClient(environ["LLM_BASE_URL"], environ["LLM_API_KEY"], environ["LLM_MODEL"], tools=tools)
     for variable, (base_url, model) in PROVIDERS.items():
         if environ.get(variable):
-            return ChatClient(base_url, environ[variable], environ.get("LLM_MODEL") or model)
+            return ChatClient(base_url, environ[variable], environ.get("LLM_MODEL") or model, tools=tools)
     return None
