@@ -2,7 +2,7 @@
 
 Given a new GitHub issue, rank the source files most likely to need changing. Evaluated on the history of [dora-rs](https://github.com/dora-rs/dora).
 
-**Status:** BM25, embedding, hybrid and reranked retrieval are measured on the dev split. Hybrid is the chosen pipeline; its test score is pending. The agent and API are not built.
+**Status:** BM25, embedding, hybrid and reranked retrieval are measured. Hybrid (BM25 + embeddings) is the chosen pipeline. The agent and API are not built.
 
 ## Results (test split: newest 125 of 414 issues)
 
@@ -32,7 +32,7 @@ The second row is the harder, more realistic problem, and the sample is small.
 
 - **Labels:** files changed by merged PRs that close the issue with `fixes/closes/resolves #N`. Only source files that existed when the issue was filed; issues with more than 10 such files are dropped.
 - **No future code:** each issue is searched against the repository snapshot at the time it was filed.
-- **Split:** by date. Oldest 70% is dev, newest 30% is test. No parameters were tuned.
+- **Split:** by date. Oldest 70% is dev, newest 30% is test. The dev split was used to choose the pipeline; no model was trained.
 
 ## Limitations
 
@@ -54,6 +54,24 @@ pip install pytest && python -m pytest
 To rebuild the data: `GITHUB_TOKEN=... python -m triage.fetch && python -m triage.dataset`
 
 ## Embeddings and reranking
+
+Test split (125 issues). The pipeline was chosen on dev before this run.
+
+| Method | hit@5 | recall@5 | recall@10 | MRR |
+|---|---|---|---|---|
+| BM25 (contents + paths) | 0.920 | 0.667 | 0.776 | 0.779 |
+| Embeddings | 0.888 | 0.624 | 0.715 | 0.749 |
+| **Hybrid** | **0.920** | **0.682** | **0.788** | **0.811** |
+| Hybrid + cross-encoder reranker | 0.816 | 0.521 | 0.687 | 0.590 |
+
+Test issues that name no changed file (21 issues, a small sample):
+
+| Method | hit@5 | recall@5 | recall@10 | MRR |
+|---|---|---|---|---|
+| BM25 (contents + paths) | 0.667 | 0.437 | 0.544 | 0.407 |
+| Hybrid | 0.714 | 0.460 | 0.537 | 0.575 |
+
+Hybrid's gain over BM25 is small on the full test split (recall@5 +0.015, MRR +0.032) and has not been tested for statistical significance. On the hard subset MRR improves more, while recall@10 does not.
 
 Dev split (289 issues):
 
@@ -78,6 +96,6 @@ Models: `BAAI/bge-small-en-v1.5` (embeddings) and `cross-encoder/ms-marco-MiniLM
 
 ## Next
 
-1. Report hybrid on the test split, including issues that name no changed file.
-2. An agent that reads candidate files and cites evidence.
-3. API, container and live demo.
+1. An agent that reads candidate files and cites evidence.
+2. API, container and live demo.
+3. Significance testing and feedback from maintainers.
