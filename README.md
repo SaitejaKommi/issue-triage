@@ -2,7 +2,7 @@
 
 Given a new GitHub issue, rank the source files most likely to need changing. Evaluated on the history of [dora-rs](https://github.com/dora-rs/dora).
 
-**Status:** BM25, embedding, hybrid and reranked retrieval are measured. Hybrid (BM25 + embeddings) is the chosen pipeline. The agent, API and web page are built and tested with a stand-in model; the agent has not been measured with a real LLM yet.
+**Status:** BM25, embedding, hybrid and reranked retrieval are measured. Hybrid (BM25 + embeddings) was chosen on dev, but its test gain over BM25 is not statistically significant. The agent, API and web page are built and tested with a stand-in model; the agent has not been measured with a real LLM yet.
 
 ## Results (test split: newest 125 of 414 issues)
 
@@ -71,7 +71,15 @@ Test issues that name no changed file (21 issues, a small sample):
 | BM25 (contents + paths) | 0.667 | 0.437 | 0.544 | 0.407 |
 | Hybrid | 0.714 | 0.460 | 0.537 | 0.575 |
 
-Hybrid's gain over BM25 is small on the full test split (recall@5 +0.015, MRR +0.032) and has not been tested for statistical significance. On the hard subset MRR improves more, while recall@10 does not.
+**Hybrid's gain over BM25 is not statistically significant.** Paired bootstrap over the 125 test issues (10,000 resamples, 95% interval):
+
+| Metric | Hybrid minus BM25 | 95% interval |
+|---|---|---|
+| recall@5 | +0.015 | -0.034 to +0.063 |
+| recall@10 | +0.011 | -0.026 to +0.048 |
+| MRR | +0.032 | -0.020 to +0.083 |
+
+Every interval includes zero, so this data does not show that adding embeddings helps. BM25 is much cheaper and is the web app's default. The hard subset (21 issues) was not tested separately.
 
 Dev split (289 issues):
 

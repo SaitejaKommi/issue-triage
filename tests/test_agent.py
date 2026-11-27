@@ -160,3 +160,9 @@ def test_locate_handles_quotes_spanning_lines_and_line_numbers():
     text = "fn f() {\n    if let Some(max) = self.max_size\n        && entry.len() > max {\n"
     assert locate("if let Some(max) = self.max_size && entry.len() > max {", text) == 2
     assert locate("3: && entry.len() > max {", text) == 3
+
+
+def test_bare_answer_arguments_from_the_real_failure(repo):
+    reply = '{\n "files": [{"path": "daemon.rs", "quote": "spawn_node_process();", "reason": "r"}]\n}'
+    result = run_agent(repo, CASE, ["cli.rs", "daemon.rs"], scripted(reply))
+    assert result["answered"] and result["ranked"][0] == "daemon.rs" and not result["rejected"]

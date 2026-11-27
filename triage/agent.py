@@ -64,6 +64,9 @@ def parse_action(reply: str) -> dict | None:
                 value = {**arguments, "action": ALIASES.get(name, name)}
                 if "line" not in value and "line_start" in value:
                     value["line"] = value["line_start"]
+            # Bare answer arguments, without naming the tool.
+            if "action" not in value and isinstance(value.get("files"), list):
+                value = {**value, "action": "answer"}
             if value.get("action") in ("read", "answer"):
                 return value
     return None
