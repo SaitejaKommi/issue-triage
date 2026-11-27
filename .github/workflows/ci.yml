@@ -1,0 +1,23 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: python -m pytest -q
+      - name: Fetch dora-rs at the pinned commit
+        run: |
+          git clone -q https://github.com/dora-rs/dora ../dora
+          git -C ../dora checkout -q 33230f4089f6ef5154271ed78eb3b02c5fdc8f6e
+      - name: Retrieval regression gate
+        run: |
+          python -m triage.evaluate
+          python -m triage.gate results/baseline.json
