@@ -3,6 +3,9 @@
 .cache
 data
 results
+docs
+*.md
+LICENSE
 tests
 *.txt
 !requirements*.txt

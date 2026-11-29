@@ -5,3 +5,6 @@ data/prs.json
 .env
 .cache/
 .venv/
+results/agent_dev_*
+*_run.txt
+*.bundle
