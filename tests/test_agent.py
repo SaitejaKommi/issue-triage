@@ -218,3 +218,17 @@ def test_forced_tool_is_the_only_one_offered(monkeypatch):
     client([])
     assert [t["function"]["name"] for t in sent[0]["tools"]] == ["answer"]
     assert sent[0]["tool_choice"]["function"]["name"] == "answer"
+
+
+def test_locate_matches_a_chain_split_over_lines():
+    text = "let x = self\n    .running\n    .get(&id);\n"
+    assert locate("let x = self.running.get(&id);", text) == 1
+    assert locate("let x = self.stopped.get(&id);", text) is None
+
+
+def test_report_counts_wins_and_interval():
+    from triage.evaluate_agent import report
+
+    row = {"retriever": ["b", "a"], "agent": ["a", "b"], "answered": True, "evidence": []}
+    difference = report([(row, ["a"])])["agent_minus_retriever"]["mrr"]
+    assert difference["mean"] == 0.5 and difference["better"] == 1 and difference["worse"] == 0

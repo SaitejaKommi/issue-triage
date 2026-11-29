@@ -2,7 +2,7 @@
 
 Given a new GitHub issue, rank the source files most likely to need changing. Evaluated on the history of [dora-rs](https://github.com/dora-rs/dora).
 
-**Status:** BM25, embedding, hybrid and reranked retrieval are measured. Hybrid (BM25 + embeddings) was chosen on dev, but its test gain over BM25 is not statistically significant. The agent, API and web page are built and tested with a stand-in model; the agent has not been measured with a real LLM yet.
+**Status:** BM25, embedding, hybrid and reranked retrieval are measured. Hybrid (BM25 + embeddings) was chosen on dev, but its test gain over BM25 is not statistically significant. An LLM agent was measured on 30 test issues: it never ranked worse than retrieval there, but the gain is not statistically significant.
 
 ## Results (test split: newest 125 of 414 issues)
 
@@ -127,10 +127,26 @@ python -m triage.evaluate_agent --split test --sample 30     # once; rerun to co
 python -m triage.significance                                # hybrid vs BM25 on test, paired bootstrap
 ```
 
-A case uses roughly 9,000 input tokens when the agent reads three times (estimated from prompt length), so free tiers may need more than one day.
+On Groq's free tier (200,000 tokens a day) the 30 cases took several days.
+
+### Agent results
+
+30 test issues, evenly spaced over time and fixed before any result was seen; `openai/gpt-oss-120b` on top of hybrid retrieval. The issues date from 25 September to 20 November 2026, after this model was released (August 2025), so it was not trained on their fixes. Unanswered cases keep the retrieval ranking and are included.
+
+| Method | hit@5 | recall@5 | recall@10 | MRR |
+|---|---|---|---|---|
+| Hybrid retrieval | 0.900 | 0.671 | 0.737 | 0.797 |
+| Hybrid + agent | 0.933 | 0.679 | 0.740 | 0.873 |
+
+- **Not significant.** MRR improved on 3 issues, was unchanged on 27 and worse on none (+0.076; paired bootstrap 95% interval 0.000 to 0.169). A two-sided sign test on 3 wins and 0 losses gives p = 0.25. The first-ranked file was correct on 25 issues against 22.
+- **No answer on 12 of 30.** 11 asked for a `search` tool that did not exist; 1 still asked to read on its final call.
+- **Quotes:** 13 of 21 passed the check used during the run. Of the other 8, 2 were real code split differently across lines (the check has since been fixed) and 6 were not in the cited file.
+- **Do not compare answered cases alone:** the model may answer more often on easier issues.
+
+Per-case output is in `results/agent_test_hybrid_openai-gpt-oss-120b.jsonl`.
 
 ## Next
 
-1. Measure the agent against retrieval alone on the same cases.
+1. Give the agent a `search` tool, develop it on dev, and measure it on test issues outside these 30.
 2. Live demo.
 3. Feedback from maintainers.

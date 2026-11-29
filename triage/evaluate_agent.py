@@ -9,6 +9,7 @@ from .llm import LLMError, client_from_env
 from .metrics import summarize
 from .repo import Snapshots
 from .retrieve import content_and_path
+from .significance import METRICS, bootstrap
 
 
 def sample(cases: list[dict], size: int) -> list[dict]:
@@ -45,6 +46,12 @@ def report(rows: list[tuple[dict, list[str]]]) -> dict:
     result: dict = {"n": len(rows)}
     for name in ("retriever", "agent"):
         result[name] = {k: round(v, 3) for k, v in summarize([(row[name], gold) for row, gold in rows]).items()}
+    for name, metric in METRICS.items():
+        differences = [metric(row["agent"], gold) - metric(row["retriever"], gold) for row, gold in rows]
+        mean, low, high = bootstrap(differences)
+        result.setdefault("agent_minus_retriever", {})[name] = {
+            "mean": round(mean, 3), "ci95": [round(low, 3), round(high, 3)],
+            "better": sum(d > 0 for d in differences), "worse": sum(d < 0 for d in differences)}
     quotes = [item["verified"] for row, _ in rows for item in row["evidence"]]
     result["answered"] = sum(row["answered"] for row, _ in rows)
     result["quotes"] = len(quotes)

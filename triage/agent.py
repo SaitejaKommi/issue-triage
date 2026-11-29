@@ -79,23 +79,24 @@ def parse_action(reply: str) -> dict | None:
 
 
 def locate(quote: str, text: str) -> int | None:
-    """Line where `quote` starts, ignoring whitespace and line breaks; None if it is not in the file."""
+    """Line where `quote` starts, ignoring all whitespace; None if it is not in the file."""
     found = _find(quote, text)
     # Models sometimes type a line break as the two characters backslash-n.
     return found if found is not None or "\\n" not in quote else _find(quote.replace("\\n", "\n"), text)
 
 
 def _find(quote: str, text: str) -> int | None:
-    wanted = " ".join(re.sub(r"^\s*\d+:\s", "", quote).split())
+    # All whitespace is ignored, so a chain that rustfmt split over several lines still matches.
+    wanted = "".join(re.sub(r"^\s*\d+:\s", "", quote).split())
     if len(wanted) < MIN_QUOTE:
         return None
     pieces, starts, length = [], [], 0
     for number, line in enumerate(text.splitlines(), 1):
-        if piece := " ".join(line.split()):
+        if piece := "".join(line.split()):
             pieces.append(piece)
             starts.append((length, number))
-            length += len(piece) + 1
-    position = " ".join(pieces).find(wanted)
+            length += len(piece)
+    position = "".join(pieces).find(wanted)
     return None if position < 0 else max(item for item in starts if item[0] <= position)[1]
 
 
