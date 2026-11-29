@@ -1,5 +1,6 @@
 import io
 import json
+import urllib.error
 
 import pytest
 
@@ -68,3 +69,13 @@ def test_issue_number_is_fetched_from_github(repo, monkeypatch):
         monkeypatch.setattr(api.urllib.request, "urlopen", fake_open)
         data = http.post("/api/triage", json={"issue": 7}).json()
     assert seen == ["https://api.github.com/repos/dora-rs/dora/issues/7"] and data["title"] == "daemon fails to spawn node"
+
+
+def test_github_refusal_says_what_to_do(repo, monkeypatch):
+    def refuse(request, timeout):
+        raise urllib.error.HTTPError(request.full_url, 403, "rate limited", {}, None)
+
+    with client(repo) as http:
+        monkeypatch.setattr(api.urllib.request, "urlopen", refuse)
+        response = http.post("/api/triage", json={"issue": 7})
+    assert response.status_code == 502 and "Paste the title" in response.json()["detail"]

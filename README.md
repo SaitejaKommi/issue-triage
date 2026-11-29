@@ -6,6 +6,8 @@ Given a [dora-rs](https://github.com/dora-rs/dora) issue, rank the source files 
 
 This is an independent project, not an official dora-rs tool.
 
+**Live demo:** https://issue-triage-yp3g.onrender.com (free hosting, so the first load after a quiet spell is slow).
+
 - **Input:** an issue number, or a title and body.
 - **Output:** a ranked list of files with the matching lines, through a web page or JSON API.
 - **Default method:** BM25 over file contents and paths. No model, no API key.

@@ -39,6 +39,9 @@ def fetch_issue(number: int) -> tuple[str, str]:
     except urllib.error.HTTPError as error:
         if error.code == 404:
             raise HTTPException(404, f"Issue #{number} not found") from None
+        if error.code in (403, 429):
+            raise HTTPException(502, "GitHub refused the issue lookup, probably its rate limit. "
+                                     "Paste the title and details instead.") from None
         raise HTTPException(502, f"GitHub returned {error.code}") from None
     except (urllib.error.URLError, TimeoutError):
         raise HTTPException(502, "Could not reach GitHub") from None
