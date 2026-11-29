@@ -3,72 +3,274 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Find the dora-rs files an issue most likely needs changed.">
 <title>issue-triage: which files does this issue touch?</title>
 <style>
-  :root { color-scheme: light dark; --line: #8884; --accent: #2563eb; }
-  body { font: 15px/1.5 system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 16px; }
-  input, textarea { font: inherit; width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; }
-  label { display: block; margin: 12px 0 4px; font-weight: 600; }
-  button { font: inherit; padding: 8px 18px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
-  button:disabled { opacity: .5; cursor: wait; }
-  .row { display: flex; gap: 16px; align-items: center; margin-top: 14px; }
-  .row label { margin: 0; font-weight: 400; }
-  .row input { width: auto; }
-  li { margin: 12px 0; }
-  code, pre { font-family: ui-monospace, monospace; font-size: 13px; }
-  pre { margin: 4px 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; }
-  .muted { opacity: .7; }
+  :root {
+    color-scheme: light dark;
+    --paper: #f5f7fb; --card: #ffffff; --ink: #16213a; --soft: #56627a; --line: #dbe1ec;
+    --blue: #3447c9; --on-blue: #ffffff; --mark: #ffe08a; --code: #f0f3f9; --bad: #a8261d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0f1524; --card: #171f33; --ink: #e7ebf5; --soft: #a3aec6; --line: #2b3650;
+      --blue: #8c9bff; --on-blue: #0f1524; --mark: #6e5a12; --code: #101829; --bad: #ff9b91;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--blue); }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+  code, pre, .path { font-family: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; }
+
+  nav { position: sticky; top: 0; z-index: 1; background: var(--card); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; padding-top: 12px; padding-bottom: 12px; }
+  .brand { font-weight: 700; color: var(--ink); text-decoration: none; display: flex; align-items: center; gap: 9px; }
+  .brand svg { color: var(--blue); }
+  nav ul { display: flex; flex-wrap: wrap; gap: 4px 20px; list-style: none; margin: 0; padding: 0; }
+  nav ul a { color: var(--soft); text-decoration: none; font-size: 15px; }
+  nav ul a:hover { color: var(--blue); }
+  @media (max-width: 560px) {
+    nav { position: static; }
+    nav ul { gap: 4px 14px; }
+    h1 { margin-top: 0; }
+    header { padding: 32px 0 20px; }
+  }
+
+  header { padding: 56px 0 28px; }
+  h1 { font-size: clamp(30px, 6vw, 48px); line-height: 1.12; letter-spacing: -0.025em; margin: 0 0 14px; max-width: 17ch; }
+  header p { margin: 0; color: var(--soft); font-size: 18px; max-width: 58ch; }
+  h2 { font-size: 24px; letter-spacing: -0.01em; margin: 0 0 12px; }
+  section { padding: 40px 0; scroll-margin-top: 60px; }
+
+  form, .table { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+  form { padding: 22px; }
+  label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 5px; }
+  input[type=text], input[type=number], textarea { width: 100%; font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  textarea { resize: vertical; }
+  .issue-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .issue-row input { flex: 1 1 200px; width: auto; }
+  .or { display: flex; align-items: center; gap: 12px; color: var(--soft); font-size: 14px; margin: 18px 0; }
+  .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+  .field + .field { margin-top: 12px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 18px; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; }
+  .primary { background: var(--blue); color: var(--on-blue); border: 0; font-weight: 600; padding: 10px 24px; }
+  .quiet { background: none; color: var(--blue); border: 1px solid var(--line); padding: 8px 14px; font-size: 14px; }
+  button:disabled { opacity: .55; cursor: wait; }
+  .check { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 400; }
+  .hint { color: var(--soft); font-size: 14px; }
+
+  #status { margin: 22px 0 6px; scroll-margin-top: 68px; min-height: 1.6em; overflow-wrap: anywhere; }
+  #status.error { color: var(--bad); }
+  #status strong { display: block; font-size: 18px; line-height: 1.4; }
+  #results { list-style: none; counter-reset: rank; margin: 0; padding: 0; }
+  #results li { counter-increment: rank; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 0 10px; padding: 18px 0; border-top: 1px solid var(--line); }
+  #results li::before { content: counter(rank); font-size: 20px; font-weight: 700; color: var(--soft); text-align: right; line-height: 1.4; }
+  #results li:first-child::before { color: var(--blue); }
+  .file { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+  .path { text-decoration: none; font-size: 15px; overflow-wrap: anywhere; }
+  .path span { color: var(--soft); }
+  .path b { color: var(--blue); }
+  .path:hover b { text-decoration: underline; }
+  .copy { padding: 2px 10px; font-size: 13px; }
+  .detail { grid-column: 2; min-width: 0; }
+  pre { margin: 8px 0 0; padding: 10px 12px; background: var(--code); border-radius: 8px; font-size: 13px; line-height: 1.7; overflow-x: auto; }
+  mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1px; }
+  .why { margin: 8px 0 0; }
+  .warn { color: var(--bad); }
+
+  ol.steps { padding-left: 20px; max-width: 65ch; }
+  ol.steps li { margin: 8px 0; }
+  .table { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { padding: 10px 14px; text-align: right; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  tr:last-child td { border-bottom: 0; }
+  p.note { max-width: 68ch; color: var(--soft); }
+  footer { border-top: 1px solid var(--line); padding: 24px 0 40px; color: var(--soft); font-size: 14px; }
 </style>
 </head>
 <body>
-<h1>issue-triage</h1>
-<p class="muted">Ranks the dora-rs source files an issue most likely needs changed.</p>
-<form id="form">
-  <label for="issue">dora-rs issue number</label>
-  <input id="issue" type="number" min="1" placeholder="or fill in the title and body below">
-  <label for="title">Title</label>
-  <input id="title" maxlength="300">
-  <label for="body">Body</label>
-  <textarea id="body" rows="6" maxlength="20000"></textarea>
-  <div class="row">
-    <button id="go">Find files</button>
-    <label><input id="agent" type="checkbox" disabled> use the LLM agent</label>
+<nav aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="5" cy="6" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="12" r="2.5"/>
+        <path d="M7.5 6c6 0 4 6 9 6M7.5 18c6 0 4-6 9-6"/>
+      </svg>
+      issue-triage
+    </a>
+    <ul>
+      <li><a href="#search">Search</a></li>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#accuracy">Accuracy</a></li>
+      <li><a href="/docs">API</a></li>
+      <li><a href="https://github.com/SaitejaKommi/issue-triage" target="_blank" rel="noopener">GitHub</a></li>
+    </ul>
   </div>
-</form>
-<p id="status" role="status" class="muted"></p>
-<ol id="results"></ol>
+</nav>
+
+<main class="wrap" id="top">
+  <header>
+    <h1>Find where to start on a dora-rs issue</h1>
+    <p>Give it an issue and get a ranked list of the source files it most likely needs changed, with the lines that matched.</p>
+  </header>
+
+  <div id="search">
+    <form id="form">
+      <label for="issue">Issue number</label>
+      <div class="issue-row">
+        <input id="issue" type="number" min="1" inputmode="numeric" placeholder="For example, 4244">
+        <button type="button" class="quiet" id="example">Try issue 4244</button>
+      </div>
+      <div class="or">or describe the problem</div>
+      <div class="field">
+        <label for="title">Title</label>
+        <input id="title" type="text" maxlength="300" placeholder="Daemon does not stop a node">
+      </div>
+      <div class="field">
+        <label for="body">Details (optional)</label>
+        <textarea id="body" rows="4" maxlength="20000" placeholder="Error messages, function names and file names help most."></textarea>
+      </div>
+      <div class="actions">
+        <button class="primary" id="go">Find files</button>
+        <label class="check"><input id="agent" type="checkbox" disabled> Use the LLM agent</label>
+        <span class="hint" id="agent-hint"></span>
+      </div>
+    </form>
+    <p id="status" role="status"></p>
+    <ol id="results"></ol>
+  </div>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li>It reads the source files of one dora-rs commit.</li>
+      <li>It scores each file against the issue with BM25, once on the file's contents and once on its path, then merges the two rankings.</li>
+      <li>If enabled, an LLM agent reads the top files, re-orders them and quotes a line for each pick. Quotes are checked against the file.</li>
+    </ol>
+  </section>
+
+  <section id="accuracy">
+    <h2>Accuracy</h2>
+    <div class="table">
+      <table>
+        <thead><tr><th scope="col">125 recent dora-rs issues</th><th scope="col">hit@5</th><th scope="col">recall@5</th><th scope="col">MRR</th></tr></thead>
+        <tbody>
+          <tr><td>Most-changed files (ignores the issue)</td><td>0.22</td><td>0.07</td><td>0.14</td></tr>
+          <tr><td>BM25 (default search)</td><td>0.92</td><td>0.67</td><td>0.78</td></tr>
+          <tr><td>BM25 with embeddings</td><td>0.92</td><td>0.68</td><td>0.81</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">hit@5 is the share of issues where a file that was later changed appeared in the top five. 104 of the 125 issues already name a changed file; on the other 21, results are much weaker. Neither embeddings nor the agent gave a statistically significant gain.
+      <a href="https://github.com/SaitejaKommi/issue-triage/blob/main/docs/evaluation.md" target="_blank" rel="noopener">Read the full evaluation</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">An independent project by Saiteja Kommi, not an official dora-rs tool. Apache-2.0.</div>
+</footer>
+
 <script>
 const $ = id => document.getElementById(id);
-// textContent only: issue text and repository content are untrusted.
-const add = (parent, tag, text) => { const node = document.createElement(tag); node.textContent = text; parent.append(node); return node; };
-fetch("/health").then(r => r.json()).then(h => { $("agent").disabled = !h.agent; });
+// Only text nodes and textContent are used: issue text and repository content are untrusted.
+const add = (parent, tag, text = "", className = "") => {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  parent.append(node);
+  return node;
+};
+const COMMON = new Set("the and for with not does that this from when are was but has have can should into its use fn let pub".split(" "));
+const words = text => new Set((text.toLowerCase().match(/[a-z][a-z0-9]{2,}/g) || []).filter(w => !COMMON.has(w)));
+
+// Show a snippet with the words it shares with the issue marked.
+function snippet(parent, text, wanted) {
+  const pre = add(parent, "pre");
+  for (const part of text.split(/([A-Za-z][A-Za-z0-9]*)/)) {
+    if (wanted.has(part.toLowerCase())) add(pre, "mark", part);
+    else pre.append(part);
+  }
+}
+
+function show(data, wanted) {
+  const status = $("status");
+  add(status, "strong", data.title);
+  add(status, "span", `Searched with ${data.agent ? "the agent over " : ""}${data.method === "bm25" ? "BM25" : "hybrid retrieval"} at dora commit ${data.commit.slice(0, 8)}.${data.note ? " " + data.note : ""}`, "hint");
+  for (const file of data.files) {
+    const item = add($("results"), "li");
+    const head = add(item, "div", "", "file");
+    const link = add(head, "a", "", "path");
+    const cut = file.path.lastIndexOf("/") + 1;
+    add(link, "span", file.path.slice(0, cut));
+    add(link, "wbr");  // wrap long paths before the file name
+    add(link, "b", file.path.slice(cut));
+    link.href = `https://github.com/dora-rs/dora/blob/${data.commit}/${file.path.split("/").map(encodeURIComponent).join("/")}`
+      + (file.evidence && file.evidence.line ? `#L${file.evidence.line}` : "");
+    link.target = "_blank";
+    link.rel = "noopener";
+    const copy = add(head, "button", "Copy path", "quiet copy");
+    copy.type = "button";
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(file.path); copy.textContent = "Copied"; }
+      catch { copy.textContent = "Copy failed"; }
+    });
+    const detail = add(item, "div", "", "detail");
+    if (file.evidence) {
+      add(detail, "p", file.evidence.reason, "why");
+      snippet(detail, file.evidence.quote, wanted);
+      add(detail, "div", file.evidence.verified ? `Quote found at line ${file.evidence.line}` : "Quote not found in this file, so do not rely on this reason",
+        file.evidence.verified ? "hint" : "hint warn");
+    } else if (file.matches) {
+      snippet(detail, file.matches, wanted);
+    }
+  }
+}
+
+fetch("/health").then(r => r.json()).then(health => {
+  $("agent").disabled = !health.agent;
+  $("agent-hint").textContent = health.agent ? "Slower, and may give no answer." : "The agent is off on this server.";
+}).catch(() => {});
+
+$("example").addEventListener("click", () => {
+  $("issue").value = 4244;
+  $("title").value = $("body").value = "";
+  $("form").requestSubmit();
+});
+
 $("form").addEventListener("submit", async event => {
   event.preventDefault();
-  $("go").disabled = true; $("status").textContent = "Searching..."; $("results").replaceChildren();
+  if ($("go").disabled) return;
+  const issue = Number($("issue").value) || null;
+  const title = $("title").value;
+  const body = $("body").value;
+  $("status").className = "";
+  $("results").replaceChildren();
+  if (!issue && !title.trim()) {
+    $("status").className = "error";
+    $("status").textContent = "Enter an issue number or a title.";
+    return;
+  }
+  $("go").disabled = $("example").disabled = true;
+  $("status").textContent = "Searching...";
   try {
     const response = await fetch("/api/triage", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ issue: Number($("issue").value) || null, title: $("title").value, body: $("body").value, agent: $("agent").checked }) });
+      body: JSON.stringify({ issue, title, body, agent: $("agent").checked }) });
     const data = await response.json();
-    if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Invalid input");
-    $("status").textContent = `${data.title} | ${data.agent ? "agent over " : ""}${data.method} | commit ${data.commit.slice(0, 8)}${data.note ? " | " + data.note : ""}`;
-    for (const file of data.files) {
-      const item = add($("results"), "li", "");
-      const link = add(item, "a", file.path);
-      link.href = `https://github.com/dora-rs/dora/blob/${data.commit}/${file.path.split("/").map(encodeURIComponent).join("/")}`
-        + (file.evidence && file.evidence.line ? `#L${file.evidence.line}` : "");
-      link.target = "_blank"; link.rel = "noopener";
-      if (file.evidence) {
-        add(item, "div", file.evidence.reason);
-        add(item, "pre", file.evidence.quote);
-        add(item, "div", file.evidence.verified ? `quote found at line ${file.evidence.line}` : "quote NOT found in the file").className = "muted";
-      } else if (file.matches) {
-        add(item, "pre", file.matches);
-      }
-    }
+    if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Check the issue number and text length.");
+    $("status").textContent = "";
+    show(data, words(issue ? data.title : `${title} ${body}`));
+    $("status").scrollIntoView();
   } catch (error) {
-    $("status").textContent = error.message;
+    $("status").className = "error";
+    $("status").textContent = error instanceof TypeError || error instanceof SyntaxError ? "The server did not respond. Try again in a minute." : error.message;
   } finally {
-    $("go").disabled = false;
+    $("go").disabled = $("example").disabled = false;
   }
 });
 </script>
