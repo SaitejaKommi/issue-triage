@@ -5,93 +5,111 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Find the dora-rs files an issue most likely needs changed.">
 <title>issue-triage: which files does this issue touch?</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap">
 <style>
   :root {
-    color-scheme: light dark;
-    --paper: #f5f7fb; --card: #ffffff; --ink: #16213a; --soft: #56627a; --line: #dbe1ec;
-    --blue: #3447c9; --on-blue: #ffffff; --mark: #ffe08a; --code: #f0f3f9; --bad: #a8261d;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --paper: #0f1524; --card: #171f33; --ink: #e7ebf5; --soft: #a3aec6; --line: #2b3650;
-      --blue: #8c9bff; --on-blue: #0f1524; --mark: #6e5a12; --code: #101829; --bad: #ff9b91;
-    }
+    color-scheme: dark;
+    --bg: #0a0a0f; --bg2: #12121a; --card: #1c1c28; --edge: #26263a; --line: #35354d; --dim: #5a5a7a;
+    --ink: #e8e8f0; --bright: #fafafa; --soft: #a6a6bf; --accent: #00d4aa; --amber: #ffb84d; --bad: #ff9b91;
+    --sans: Geist, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "Geist Mono", ui-monospace, Consolas, Menlo, monospace;
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  a { color: var(--blue); }
-  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
-  code, pre, .path { font-family: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--sans); }
+  a { color: var(--accent); }
+  a:hover { color: var(--amber); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  code, pre, .path { font-family: var(--mono); }
 
-  nav { position: sticky; top: 0; z-index: 1; background: var(--card); border-bottom: 1px solid var(--line); }
-  nav .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; padding-top: 12px; padding-bottom: 12px; }
-  .brand { font-weight: 700; color: var(--ink); text-decoration: none; display: flex; align-items: center; gap: 9px; }
-  .brand svg { color: var(--blue); }
-  nav ul { display: flex; flex-wrap: wrap; gap: 4px 20px; list-style: none; margin: 0; padding: 0; }
-  nav ul a { color: var(--soft); text-decoration: none; font-size: 15px; }
-  nav ul a:hover { color: var(--blue); }
-  @media (max-width: 560px) {
-    nav { position: static; }
-    nav ul { gap: 4px 14px; }
-    h1 { margin-top: 0; }
-    header { padding: 32px 0 20px; }
-  }
+  nav { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--edge); }
+  nav .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; padding-top: 12px; padding-bottom: 12px; }
+  .brand { display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; font: 500 17px var(--mono); }
+  .brand svg { color: var(--accent); }
+  nav ul { display: flex; flex-wrap: wrap; gap: 4px 28px; list-style: none; margin: 0; padding: 0; }
+  nav ul a { color: var(--ink); text-decoration: none; font-size: 16px; }
+  nav ul a:hover { color: var(--amber); }
+  @media (max-width: 560px) { nav { position: static; } nav ul { gap: 4px 16px; } #results li { padding: 16px; } .detail { grid-column: 1 / -1; } }
 
-  header { padding: 56px 0 28px; }
-  h1 { font-size: clamp(30px, 6vw, 48px); line-height: 1.12; letter-spacing: -0.025em; margin: 0 0 14px; max-width: 17ch; }
-  header p { margin: 0; color: var(--soft); font-size: 18px; max-width: 58ch; }
-  h2 { font-size: 24px; letter-spacing: -0.01em; margin: 0 0 12px; }
-  section { padding: 40px 0; scroll-margin-top: 60px; }
+  header { position: relative; overflow: hidden; background: var(--bg2); text-align: center; padding: clamp(48px, 9vw, 104px) 24px; }
+  header > svg { position: absolute; max-width: 55%; pointer-events: none; }
+  .art-top { top: 0; right: 0; stroke: var(--accent); opacity: .25; }
+  .art-bottom { bottom: 0; left: 0; stroke: var(--amber); opacity: .2; }
+  .hero { position: relative; max-width: 860px; margin: 0 auto; }
+  h1 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
+  h1 span { display: block; }
+  h1 .big { font-size: clamp(52px, 11vw, 80px); line-height: 1.05; color: var(--amber); }
+  h1 .sub { font-size: clamp(24px, 5vw, 36px); line-height: 1.25; color: var(--bright); }
+  .hero p { margin: 28px auto 0; max-width: 68ch; font-size: 19px; color: #cfcfd8; }
+  .facts, .cta { display: flex; flex-wrap: wrap; justify-content: center; font-family: var(--mono); }
+  .facts { list-style: none; padding: 0; margin: 32px 0 0; gap: 8px 28px; font-size: 15px; letter-spacing: .06em; color: var(--soft); text-transform: uppercase; }
+  .cta { margin-top: 36px; gap: 14px; }
+  .cta a { color: var(--ink); text-decoration: none; text-transform: uppercase; letter-spacing: .08em; font-size: 15px; padding: 11px 28px; border: 1px solid var(--dim); }
+  .cta a:first-child { background: var(--edge); border-color: var(--edge); }
+  .cta a:hover { border-color: var(--accent); }
 
-  form, .table { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
-  form { padding: 22px; }
-  label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 5px; }
-  input[type=text], input[type=number], textarea { width: 100%; font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  section { padding-top: 80px; scroll-margin-top: 60px; }
+  section:last-child { padding-bottom: 96px; }
+  h2 { margin: 0 0 28px; font-weight: 500; font-size: clamp(28px, 5vw, 36px); letter-spacing: -0.03em; color: var(--bright); }
+
+  form, .table, .cards li, #results li { background: var(--card); border: 1px solid var(--line); }
+  form { padding: 28px; }
+  label { display: block; margin-bottom: 6px; font: 15px var(--mono); color: var(--soft); }
+  input[type=text], input[type=number], textarea { width: 100%; font: 16px var(--mono); color: var(--ink); background: var(--bg); border: 1px solid var(--dim); border-radius: 0; padding: 11px 14px; }
+  input::placeholder, textarea::placeholder { color: #8888aa; }
   textarea { resize: vertical; }
-  .issue-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .issue-row input { flex: 1 1 200px; width: auto; }
-  .or { display: flex; align-items: center; gap: 12px; color: var(--soft); font-size: 14px; margin: 18px 0; }
+  .issue-row { display: flex; flex-wrap: wrap; gap: 12px; }
+  .issue-row input { flex: 1 1 220px; width: auto; min-width: 0; }
+  .or { display: flex; align-items: center; gap: 12px; color: var(--soft); font-size: 15px; margin: 20px 0; }
   .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
-  .field + .field { margin-top: 12px; }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 18px; }
-  button { font: inherit; cursor: pointer; border-radius: 8px; }
-  .primary { background: var(--blue); color: var(--on-blue); border: 0; font-weight: 600; padding: 10px 24px; }
-  .quiet { background: none; color: var(--blue); border: 1px solid var(--line); padding: 8px 14px; font-size: 14px; }
+  .field + .field { margin-top: 14px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 20px; }
+  button { cursor: pointer; border-radius: 0; font: 15px var(--mono); }
+  .primary, .quiet { text-transform: uppercase; letter-spacing: .08em; }
+  .primary { background: var(--accent); color: var(--bg); border: 0; font-weight: 500; padding: 12px 28px; }
+  .primary:hover { background: #00a882; }
+  .quiet { background: none; color: var(--ink); border: 1px solid var(--dim); padding: 10px 16px; }
+  .quiet:hover { border-color: var(--accent); }
   button:disabled { opacity: .55; cursor: wait; }
-  .check { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 400; }
-  .hint { color: var(--soft); font-size: 14px; }
+  .check { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--ink); }
+  input[type=checkbox] { accent-color: var(--accent); }
+  .hint { color: var(--soft); font-size: 15px; }
 
-  #status { margin: 22px 0 6px; scroll-margin-top: 68px; min-height: 1.6em; overflow-wrap: anywhere; }
+  #status { margin: 28px 0 16px; scroll-margin-top: 68px; min-height: 1.6em; overflow-wrap: anywhere; }
   #status.error { color: var(--bad); }
-  #status strong { display: block; font-size: 18px; line-height: 1.4; }
+  #status strong { display: block; font-weight: 500; font-size: 19px; line-height: 1.4; color: var(--bright); }
   #results { list-style: none; counter-reset: rank; margin: 0; padding: 0; }
-  #results li { counter-increment: rank; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 0 10px; padding: 18px 0; border-top: 1px solid var(--line); }
-  #results li::before { content: counter(rank); font-size: 20px; font-weight: 700; color: var(--soft); text-align: right; line-height: 1.4; }
-  #results li:first-child::before { color: var(--blue); }
-  .file { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
-  .path { text-decoration: none; font-size: 15px; overflow-wrap: anywhere; }
+  #results li { counter-increment: rank; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 0 14px; padding: 20px 24px; margin-bottom: 16px; }
+  #results li::before { content: counter(rank); font: 26px/1.2 var(--mono); color: var(--bright); }
+  .file { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+  .path { text-decoration: none; font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
   .path span { color: var(--soft); }
-  .path b { color: var(--blue); }
   .path:hover b { text-decoration: underline; }
-  .copy { padding: 2px 10px; font-size: 13px; }
+  .path b { font-weight: 500; }
+  .copy { padding: 4px 10px; font-size: 12px; }
   .detail { grid-column: 2; min-width: 0; }
-  pre { margin: 8px 0 0; padding: 10px 12px; background: var(--code); border-radius: 8px; font-size: 13px; line-height: 1.7; overflow-x: auto; }
-  mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1px; }
-  .why { margin: 8px 0 0; }
+  pre { margin: 12px 0 0; padding: 12px 16px; background: var(--bg); color: #cfcfd8; font-size: 13px; line-height: 1.8; overflow-x: auto; }
+  mark { background: #4a3a14; color: var(--amber); }
+  .why { margin: 10px 0 0; }
   .warn { color: var(--bad); }
 
-  ol.steps { padding-left: 20px; max-width: 65ch; }
-  ol.steps li { margin: 8px 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; list-style: none; counter-reset: step; margin: 0; padding: 0; }
+  .cards li { counter-increment: step; padding: 28px; }
+  .cards li::before { content: counter(step); display: block; font: 28px var(--mono); color: var(--bright); }
+  h3 { margin: 12px 0 8px; font-weight: 500; font-size: 19px; }
+  .cards p { margin: 0; font-size: 16px; color: var(--soft); }
   .table { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 15px; }
-  th, td { padding: 10px 14px; text-align: right; border-bottom: 1px solid var(--line); }
+  table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 16px; }
+  th, td { padding: 14px 24px; text-align: right; border-bottom: 1px solid var(--line); }
+  th, td:not(:first-child) { font-family: var(--mono); font-weight: 400; }
+  th { color: var(--soft); }
   th:first-child, td:first-child { text-align: left; }
   tr:last-child td { border-bottom: 0; }
-  p.note { max-width: 68ch; color: var(--soft); }
-  footer { border-top: 1px solid var(--line); padding: 24px 0 40px; color: var(--soft); font-size: 14px; }
+  tr.default td { color: var(--accent); }
+  p.note { max-width: 72ch; color: var(--soft); font-size: 16px; }
+  footer { border-top: 1px solid var(--edge); padding: 32px 0 40px; text-align: center; color: var(--soft); font-size: 15px; }
 </style>
 </head>
 <body>
@@ -114,13 +132,23 @@
   </div>
 </nav>
 
-<main class="wrap" id="top">
-  <header>
-    <h1>Find where to start on a dora-rs issue</h1>
-    <p>Give it an issue and get a ranked list of the source files it most likely needs changed, with the lines that matched.</p>
-  </header>
+<header id="top">
+  <svg class="art-top" width="360" height="220" viewBox="0 0 360 220" fill="none" aria-hidden="true"><path d="M360 30H280L240 70H170M360 110H300L270 140H200M240 70L200 140M170 70L120 30H60"/><circle cx="170" cy="70" r="7"/><circle cx="200" cy="140" r="5"/><circle cx="240" cy="70" r="4"/><circle cx="60" cy="30" r="5"/><circle cx="270" cy="140" r="4"/></svg>
+  <svg class="art-bottom" width="340" height="200" viewBox="0 0 340 200" fill="none" aria-hidden="true"><path d="M0 60H70L110 100H190M0 160H90L130 120L190 100L250 150H310M70 60L130 20"/><circle cx="70" cy="60" r="5"/><circle cx="190" cy="100" r="7"/><circle cx="130" cy="20" r="4"/><circle cx="310" cy="150" r="5"/><circle cx="90" cy="160" r="4"/></svg>
+  <div class="hero">
+    <h1><span class="big">Triage</span> <span class="sub">Issue-to-file search for dora-rs</span></h1>
+    <p>Give it a dora-rs issue and get a ranked list of the source files it most likely needs changed, with the lines that matched.</p>
+    <ul class="facts"><li>BM25 search</li><li>414 issues in the dataset</li><li>No API key needed</li><li>Open source</li></ul>
+    <div class="cta">
+      <a href="#search">Get started</a>
+      <a href="https://github.com/SaitejaKommi/issue-triage" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</header>
 
-  <div id="search">
+<main class="wrap">
+  <section id="search">
+    <h2>Find the files</h2>
     <form id="form">
       <label for="issue">Issue number</label>
       <div class="issue-row">
@@ -144,14 +172,14 @@
     </form>
     <p id="status" role="status"></p>
     <ol id="results"></ol>
-  </div>
+  </section>
 
   <section id="how">
     <h2>How it works</h2>
-    <ol class="steps">
-      <li>It reads the source files of one dora-rs commit.</li>
-      <li>It scores each file against the issue with BM25, once on the file's contents and once on its path, then merges the two rankings.</li>
-      <li>If enabled, an LLM agent reads the top files, re-orders them and quotes a line for each pick. Quotes are checked against the file.</li>
+    <ol class="cards">
+      <li><h3>Read the code</h3><p>It loads the source files of one dora-rs commit.</p></li>
+      <li><h3>Rank the files</h3><p>BM25 scores file contents and file paths against the issue, then merges the two rankings.</p></li>
+      <li><h3>Explain with the agent</h3><p>If enabled, an LLM agent reads the top files, re-orders them and quotes a line for each pick. Quotes are checked against the file.</p></li>
     </ol>
   </section>
 
@@ -162,7 +190,7 @@
         <thead><tr><th scope="col">125 recent dora-rs issues</th><th scope="col">hit@5</th><th scope="col">recall@5</th><th scope="col">MRR</th></tr></thead>
         <tbody>
           <tr><td>Most-changed files (ignores the issue)</td><td>0.22</td><td>0.07</td><td>0.14</td></tr>
-          <tr><td>BM25 (default search)</td><td>0.92</td><td>0.67</td><td>0.78</td></tr>
+          <tr class="default"><td>BM25 (default search)</td><td>0.92</td><td>0.67</td><td>0.78</td></tr>
           <tr><td>BM25 with embeddings</td><td>0.92</td><td>0.68</td><td>0.81</td></tr>
         </tbody>
       </table>
