@@ -62,6 +62,8 @@
   textarea { resize: vertical; }
   .issue-row { display: flex; flex-wrap: wrap; gap: 12px; }
   .issue-row input { flex: 1 1 220px; width: auto; min-width: 0; }
+  .example { margin: 10px 0 0; }
+  .link { background: none; border: 0; padding: 4px 0; color: var(--accent); font: inherit; text-decoration: underline; }
   .or { display: flex; align-items: center; gap: 12px; color: var(--soft); font-size: 15px; margin: 20px 0; }
   .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
   .field + .field { margin-top: 14px; }
@@ -153,8 +155,9 @@
       <label for="issue">Issue number</label>
       <div class="issue-row">
         <input id="issue" type="number" min="1" inputmode="numeric" placeholder="For example, 4244">
-        <button type="button" class="quiet" id="example">Try issue 4244</button>
+        <button class="primary" id="go-issue">Find files</button>
       </div>
+      <p class="hint example">No issue in mind? <button type="button" class="link" id="example">Try the example, issue 4244</button></p>
       <div class="or">or describe the problem</div>
       <div class="field">
         <label for="title">Title</label>
@@ -284,7 +287,7 @@ $("form").addEventListener("submit", async event => {
     $("status").textContent = "Enter an issue number or a title.";
     return;
   }
-  $("go").disabled = $("example").disabled = true;
+  $("go").disabled = $("go-issue").disabled = $("example").disabled = true;
   $("status").textContent = "Searching...";
   try {
     const response = await fetch("/api/triage", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -298,7 +301,7 @@ $("form").addEventListener("submit", async event => {
     $("status").className = "error";
     $("status").textContent = error instanceof TypeError || error instanceof SyntaxError ? "The server did not respond. Try again in a minute." : error.message;
   } finally {
-    $("go").disabled = $("example").disabled = false;
+    $("go").disabled = $("go-issue").disabled = $("example").disabled = false;
   }
 });
 </script>
