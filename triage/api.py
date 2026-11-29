@@ -76,6 +76,10 @@ def create_app(make_triager=triager_from_env) -> FastAPI:
     def page():
         return FileResponse(PAGE)
 
+    @app.get("/preview.png")
+    def preview():  # the thumbnail shown when the page is linked
+        return FileResponse(PAGE.with_name("preview.png"))
+
     @app.get("/health")
     def health():
         triager = state["triager"]

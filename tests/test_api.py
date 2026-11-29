@@ -22,6 +22,7 @@ def client(repo, complete=None):
 def test_page_health_and_ranking(repo):
     with client(repo) as http:
         assert "issue-triage" in http.get("/").text
+        assert http.get("/preview.png").headers["content-type"] == "image/png"
         assert http.get("/health").json()["agent"] is False
         data = http.post("/api/triage", json={"title": "daemon fails to spawn node"}).json()
         assert data["files"][0]["path"] == "daemon.rs" and "spawn_node_process" in data["files"][0]["matches"]
