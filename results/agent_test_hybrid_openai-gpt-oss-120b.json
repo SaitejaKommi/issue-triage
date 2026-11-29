@@ -1,0 +1,19 @@
+{
+  "n": 30,
+  "retriever": {
+    "hit@5": 0.9,
+    "recall@5": 0.671,
+    "recall@10": 0.737,
+    "mrr": 0.797
+  },
+  "agent": {
+    "hit@5": 0.933,
+    "recall@5": 0.679,
+    "recall@10": 0.74,
+    "mrr": 0.873
+  },
+  "answered": 18,
+  "quotes": 21,
+  "quotes_verified": 13,
+  "model": "openai/gpt-oss-120b"
+}
