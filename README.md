@@ -13,7 +13,7 @@ This is an independent project, not an official dora-rs tool.
 
 ## Quick start
 
-Needs Python 3.12 or newer and git.
+Needs Python 3.11 or newer and git.
 
 ```bash
 git clone https://github.com/SaitejaKommi/issue-triage
