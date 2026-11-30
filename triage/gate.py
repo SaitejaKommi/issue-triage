@@ -2,10 +2,10 @@
 import json
 import sys
 
-FLOORS = {"recall@5": 0.65, "recall@10": 0.76, "mrr": 0.76}
+FLOORS = {"recall@5": 0.69, "recall@10": 0.78, "mrr": 0.82}
 
 
-def check(report: dict, method: str = "bm25_content_plus_path") -> list[str]:
+def check(report: dict, method: str = "localize") -> list[str]:
     scores = report["methods"][method]["test"]
     return [f"{name}: {scores[name]} < {floor}" for name, floor in FLOORS.items() if scores[name] < floor]
 

@@ -1,4 +1,5 @@
 """Read source files from any historical snapshot, caching tokens per git blob."""
+import re
 import subprocess
 from collections import Counter
 
@@ -6,10 +7,14 @@ from .bm25 import tokenize
 from .dataset import SOURCE_SUFFIXES, git
 
 
+DEFINITION = re.compile(r"\b(?:fn|struct|enum|trait|class|def|type|const|static|mod|macro_rules!)\s+([A-Za-z_]\w{3,})")
+
+
 class Snapshots:
     def __init__(self, repo_dir: str):
         self.repo_dir = repo_dir
         self._tokens: dict[str, Counter] = {}
+        self._definitions: dict[str, frozenset[str]] = {}
         self._history: dict[str, list[tuple[str, Counter, list[str]]]] = {}
 
     def files(self, commit: str) -> dict[str, str]:
@@ -51,3 +56,17 @@ class Snapshots:
         for sha, text in self.texts(missing).items():
             self._tokens[sha] = Counter(tokenize(text))
         return {path: self._tokens[sha] for path, sha in files.items()}
+
+    def definitions(self, files: dict[str, str]) -> dict[str, frozenset[str]]:
+        """path -> names of the functions and types the file defines."""
+        missing = sorted({sha for sha in files.values() if sha not in self._definitions})
+        for sha, text in self.texts(missing).items():
+            self._definitions[sha] = frozenset(DEFINITION.findall(text))
+        return {path: self._definitions[sha] for path, sha in files.items()}
+
+    def keep(self, files: dict[str, str]) -> None:
+        """Forget cached blobs outside `files`, so searching old commits does not grow memory."""
+        wanted = set(files.values())
+        for cache in (self._tokens, self._definitions):
+            for sha in [sha for sha in cache if sha not in wanted]:
+                del cache[sha]

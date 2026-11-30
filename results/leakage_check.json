@@ -1,16 +1,16 @@
 {
   "names_a_changed_file": {
     "n": 104,
-    "hit@5": 0.971,
-    "recall@5": 0.714,
-    "recall@10": 0.823,
-    "mrr": 0.854
+    "hit@5": 0.99,
+    "recall@5": 0.766,
+    "recall@10": 0.851,
+    "mrr": 0.904
   },
   "names_none": {
     "n": 21,
     "hit@5": 0.667,
-    "recall@5": 0.437,
+    "recall@5": 0.413,
     "recall@10": 0.544,
-    "mrr": 0.407
+    "mrr": 0.513
   }
 }

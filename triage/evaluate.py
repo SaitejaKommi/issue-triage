@@ -6,7 +6,8 @@ from collections import Counter
 from .dataset import SOURCE_SUFFIXES, git
 from .metrics import summarize
 from .repo import Snapshots
-from .retrieve import content_and_path, content_bm25, content_path_history, history_bm25, path_bm25
+from .retrieve import (content_and_path, content_bm25, content_path_history, history_bm25, localize, named_files,
+                       path_bm25)
 
 TEST_FRACTION = 0.3
 
@@ -24,7 +25,13 @@ def most_changed(snapshots: Snapshots, case: dict) -> list[str]:
     return sorted(snapshots.files(case["base"]), key=lambda path: (-counts[path], path))
 
 
-METHODS = {"most_changed_files": most_changed, "bm25_path": path_bm25, "bm25_content": content_bm25,
+def filenames_only(snapshots: Snapshots, case: dict) -> list[str]:
+    """What reading the issue gives you without any search: the files it names."""
+    return named_files(case, snapshots.files(case["base"]))
+
+
+METHODS = {"filenames_in_issue": filenames_only, "localize": localize,
+           "most_changed_files": most_changed, "bm25_path": path_bm25, "bm25_content": content_bm25,
            "bm25_content_plus_path": content_and_path,
            "bm25_history": history_bm25, "bm25_content_path_history": content_path_history}
 

@@ -5,7 +5,7 @@ import os
 from .evaluate import split
 from .metrics import summarize
 from .repo import Snapshots
-from .retrieve import content_and_path
+from .retrieve import localize
 
 
 def names_a_gold_file(case: dict) -> bool:
@@ -20,7 +20,7 @@ def main(repo_dir: str = "../dora") -> None:
     report = {}
     for label, wanted in (("names_a_changed_file", True), ("names_none", False)):
         subset = [case for case in test if names_a_gold_file(case) is wanted]
-        scores = summarize([(content_and_path(snapshots, case), case["files"]) for case in subset])
+        scores = summarize([(localize(snapshots, case), case["files"]) for case in subset])
         report[label] = {"n": len(subset), **{k: round(v, 3) for k, v in scores.items()}}
         print(label, report[label])
     with open("results/leakage_check.json", "w") as out:

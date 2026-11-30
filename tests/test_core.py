@@ -39,5 +39,5 @@ def test_fusion_prefers_items_ranked_well_by_both():
 
 
 def test_gate_reports_regressions():
-    report = {"methods": {"bm25_content_plus_path": {"test": {"recall@5": 0.1, "recall@10": 0.9, "mrr": 0.9}}}}
-    assert check(report) == ["recall@5: 0.1 < 0.65"]
+    report = {"methods": {"localize": {"test": {"recall@5": 0.1, "recall@10": 0.9, "mrr": 0.9}}}}
+    assert check(report) == ["recall@5: 0.1 < 0.69"]

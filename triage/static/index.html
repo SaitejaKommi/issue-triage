@@ -101,6 +101,11 @@
   mark { background: #4a3a14; color: var(--amber); }
   .why { margin: 10px 0 0; }
   .warn { color: var(--bad); }
+  .notice { display: block; margin-top: 8px; padding: 10px 14px; border-left: 3px solid var(--amber); color: var(--ink); font-size: 15px; }
+  .reason { margin-top: 8px; font-size: 15px; color: var(--amber); }
+  .reason.found { color: var(--soft); }
+  #related-list { padding-left: 20px; }
+  #related-list li { margin-bottom: 12px; overflow-wrap: anywhere; }
 
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; list-style: none; counter-reset: step; margin: 0; padding: 0; }
   .cards li { counter-increment: step; padding: 28px; }
@@ -180,13 +185,18 @@
     </form>
     <p id="status" role="status"></p>
     <ol id="results"></ol>
+    <div id="related" hidden>
+      <h3>Earlier fixed issues with similar text</h3>
+      <p class="hint">A lead only. These do not affect the ranking above.</p>
+      <ul id="related-list"></ul>
+    </div>
   </section>
 
   <section id="how">
     <h2>How it works</h2>
     <ol class="cards">
-      <li><h3>Read the code</h3><p>It loads the source files of one dora-rs commit.</p></li>
-      <li><h3>Rank the files</h3><p>BM25 scores file contents and file paths against the issue, then merges the two rankings.</p></li>
+      <li><h3>Read the code</h3><p>For a closed issue it reads the code from before the issue was filed, so the fix is not in it. Otherwise it reads one fixed recent commit.</p></li>
+      <li><h3>Rank the files</h3><p>BM25 scores file contents and paths against the issue. Files the issue names, and files defining functions or types it mentions, move up.</p></li>
       <li><h3>Explain with the agent</h3><p>If enabled, an LLM agent reads the top files, re-orders them and quotes a line for each pick. Quotes are checked against the file.</p></li>
     </ol>
   </section>
@@ -198,12 +208,13 @@
         <thead><tr><th scope="col">125 recent dora-rs issues</th><th scope="col">hit@5</th><th scope="col">recall@5</th><th scope="col">MRR</th></tr></thead>
         <tbody>
           <tr><td>Most-changed files (ignores the issue)</td><td>0.22</td><td>0.07</td><td>0.14</td></tr>
-          <tr class="default"><td>BM25 (default search)</td><td>0.92</td><td>0.67</td><td>0.78</td></tr>
-          <tr><td>BM25 with embeddings</td><td>0.92</td><td>0.68</td><td>0.81</td></tr>
+          <tr><td>Only the filenames written in the issue</td><td>0.81</td><td>0.57</td><td>0.76</td></tr>
+          <tr><td>BM25 alone</td><td>0.92</td><td>0.67</td><td>0.78</td></tr>
+          <tr class="default"><td>BM25 plus names (default)</td><td>0.94</td><td>0.71</td><td>0.84</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="note">hit@5 is the share of issues where a file that was later changed appeared in the top five. 104 of the 125 issues already name a changed file; on the other 21, results are much weaker. Neither embeddings nor the agent gave a statistically significant gain.
+    <p class="note">hit@5 is the share of issues where a file that was later changed appeared in the top five. 104 of the 125 issues already name a changed file; on the other 21, recall@5 is only 0.41, so treat results for vague reports as a starting point. Neither embeddings nor the agent gave a statistically significant gain.
       <a href="https://github.com/SaitejaKommi/issue-triage/blob/main/docs/evaluation.md" target="_blank" rel="noopener">Read the full evaluation</a>.</p>
   </section>
 </main>
@@ -237,7 +248,8 @@ function snippet(parent, text, wanted) {
 function show(data, wanted) {
   const status = $("status");
   add(status, "strong", data.title);
-  add(status, "span", `Searched with ${data.agent ? "the agent over " : ""}${data.method === "bm25" ? "BM25" : "hybrid retrieval"} at dora commit ${data.commit.slice(0, 8)}.${data.note ? " " + data.note : ""}`, "hint");
+  add(status, "span", `Searched with ${data.agent ? "the agent over " : ""}${data.method === "bm25" ? "BM25 and the names in the issue" : "hybrid retrieval"} at dora commit ${data.commit.slice(0, 8)} (${data.commit_date}).${data.note ? " " + data.note : ""}`, "hint");
+  if (data.notice) add(status, "span", data.notice, "notice");
   for (const file of data.files) {
     const item = add($("results"), "li");
     const head = add(item, "div", "", "file");
@@ -257,6 +269,10 @@ function show(data, wanted) {
       catch { copy.textContent = "Copy failed"; }
     });
     const detail = add(item, "div", "", "detail");
+    const why = [];
+    if (file.named) why.push("Named in the issue");
+    if (file.defines.length) why.push(`Defines ${file.defines.join(", ")}`);
+    add(detail, "div", why.length ? why.join(". ") : "Found by text search", why.length ? "reason" : "reason found");
     if (file.evidence) {
       add(detail, "p", file.evidence.reason, "why");
       snippet(detail, file.evidence.quote, wanted);
@@ -265,6 +281,16 @@ function show(data, wanted) {
     } else if (file.matches) {
       snippet(detail, file.matches, wanted);
     }
+  }
+  if (!data.related.length) return;
+  $("related").hidden = false;
+  for (const past of data.related) {
+    const item = add($("related-list"), "li");
+    const link = add(item, "a", `#${past.issue} ${past.title}`);
+    link.href = `https://github.com/dora-rs/dora/issues/${past.issue}`;
+    link.target = "_blank";
+    link.rel = "noopener";
+    add(item, "div", `Its fix changed ${past.files.join(", ")}`, "hint");
   }
 }
 
@@ -287,6 +313,8 @@ $("form").addEventListener("submit", async event => {
   const body = $("body").value;
   $("status").className = "";
   $("results").replaceChildren();
+  $("related-list").replaceChildren();
+  $("related").hidden = true;
   if (!issue && !title.trim()) {
     $("status").className = "error";
     $("status").textContent = "Enter an issue number or a title.";

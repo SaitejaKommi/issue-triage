@@ -41,18 +41,25 @@ Response (first of 10 files shown):
 {
   "title": "daemon does not stop a node",
   "commit": "33230f4089f6ef5154271ed78eb3b02c5fdc8f6e",
+  "commit_date": "2026-11-26",
+  "notice": null,
   "method": "bm25",
   "agent": false,
   "note": null,
   "files": [
     {
       "path": "binaries/daemon/src/node_exit.rs",
-      "matches": "  24: /// daemon asked it to stop (SoftKill), rather than because of an application\n  28: /// only recognises the shape of a stop-induced exit, not whether the daemon\n  233: // a node on another daemon has not subscribed yet.",
+      "named": false,
+      "defines": [],
+      "matches": "...numbered excerpts...",
       "evidence": null
     }
-  ]
+  ],
+  "related": [{"issue": 1234, "title": "...", "files": ["..."]}]
 }
 ```
+
+`commit` is the code that was searched. For a closed issue (looked up by number) it is the commit from before the issue was filed, and `notice` says so. Pasted text always searches the current checkout. `named` and `defines` say why a file moved up. `related` lists earlier fixed issues with similar text and does not affect the ranking. Pull request numbers are refused with 422. Issue lookups are cached for 10 minutes.
 
 When the agent answers, its picks come first and carry `evidence`: `path`, `quote`, `reason`, `line` and `verified`. `verified: false` means the quote is not in that file; do not trust that explanation. `note` explains any fallback to plain retrieval.
 
@@ -64,6 +71,8 @@ When the agent answers, its picks come first and carry `evidence`: `path`, `quot
 | 502 | GitHub or the LLM provider failed |
 
 ## Docker
+
+The image includes dora's history up to the pinned commit, which closed issues need. With a shallow checkout the response warns that the fix may already be in the code.
 
 ```bash
 docker build -t issue-triage .                                     # BM25

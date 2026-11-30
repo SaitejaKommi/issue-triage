@@ -14,14 +14,35 @@
 - Newly created files cannot be predicted.
 - One repository only.
 
-## BM25 baselines (test split: newest 125 of 414 issues)
+## Current default: BM25 plus the names in the issue
+
+Test split (newest 125 of 414 issues). Two signals are added to the BM25 fusion with weight 0.3: files whose name the issue mentions, and files defining a function or type it mentions.
+
+| Method | hit@5 | recall@5 | recall@10 | MRR |
+|---|---|---|---|---|
+| Only the filenames written in the issue | 0.808 | 0.569 | 0.572 | 0.757 |
+| BM25 (contents + paths) | 0.920 | 0.667 | 0.776 | 0.779 |
+| **BM25 + names** | **0.936** | **0.707** | **0.800** | **0.838** |
+
+Paired bootstrap against BM25 (10,000 resamples, 95% interval): recall@5 +0.039 (0.004 to 0.077), recall@10 +0.023 (0.006 to 0.043), MRR +0.059 (0.022 to 0.097).
+
+Treat these intervals with some caution. The weights were chosen on dev, but the test split had already been used to try other variants (below) before this one was run on it, so it is not a fresh held-out set.
+
+On the 21 issues naming no changed file the result is mixed: MRR 0.407 to 0.513, recall@5 0.437 to 0.413.
+
+Tried and left out:
+
+- **Co-change history** (files often committed together with the top candidates): lowered dev scores on issues without filenames.
+- **Similar past issues** as a ranking signal: helped slightly on dev and not on test. Still shown as a lead beside the results. On test, one of the top 3 shares a changed file with the actual fix for 70 of 125 issues.
+
+## BM25 baselines (same split)
 
 | Method | hit@5 | recall@5 | recall@10 | MRR |
 |---|---|---|---|---|
 | Most-changed files (ignores the issue) | 0.216 | 0.069 | 0.081 | 0.141 |
 | BM25 on file paths | 0.752 | 0.480 | 0.567 | 0.581 |
 | BM25 on file contents | 0.824 | 0.593 | 0.683 | 0.719 |
-| Contents + paths (reciprocal rank fusion) | **0.920** | **0.667** | **0.776** | **0.779** |
+| Contents + paths (reciprocal rank fusion) | 0.920 | 0.667 | 0.776 | 0.779 |
 
 ### Negative result: commit history
 
@@ -31,14 +52,16 @@ Describing each file by the messages of earlier commits that touched it scored r
 
 104 of the 125 test issues mention the name of a file that the fix changed.
 
-| Test subset (fused method) | n | recall@5 | MRR |
+| Test subset (current default) | n | recall@5 | MRR |
 |---|---|---|---|
-| Issue names a changed file | 104 | 0.714 | 0.854 |
-| Issue names none | 21 | 0.437 | 0.407 |
+| Issue names a changed file | 104 | 0.766 | 0.904 |
+| Issue names none | 21 | 0.413 | 0.513 |
 
 The second row is the harder, more realistic problem, and the sample is small.
 
 ## Embeddings and reranking
+
+Measured against plain BM25, before the name signals were added. The agent results below also use that earlier ranking.
 
 Test split (125 issues). The pipeline was chosen on dev before this run.
 

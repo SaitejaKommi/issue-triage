@@ -1,7 +1,8 @@
 .git
 .venv
 .cache
-data
+data/*
+!data/cases.jsonl
 results
 docs
 *.md

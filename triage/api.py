@@ -28,7 +28,10 @@ class TriageRequest(BaseModel):
     agent: bool = False
 
 
-def fetch_issue(number: int) -> tuple[str, str]:
+ISSUE_CACHE_SECONDS = 600  # repeat lookups should not spend GitHub's rate limit
+
+
+def fetch_issue(number: int) -> dict:
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "issue-triage/0.1"}
     if token := os.getenv("GITHUB_TOKEN"):
         headers["Authorization"] = f"Bearer {token}"
@@ -45,7 +48,10 @@ def fetch_issue(number: int) -> tuple[str, str]:
         raise HTTPException(502, f"GitHub returned {error.code}") from None
     except (urllib.error.URLError, TimeoutError):
         raise HTTPException(502, "Could not reach GitHub") from None
-    return data.get("title") or "", (data.get("body") or "")[:20000]
+    if "pull_request" in data:
+        raise HTTPException(422, f"#{number} is a pull request, not an issue")
+    return {"title": data.get("title") or "", "body": (data.get("body") or "")[:20000],
+            "filed_at": data.get("created_at"), "closed": data.get("state") == "closed"}
 
 
 def triager_from_env() -> Triager:
@@ -62,6 +68,17 @@ def triager_from_env() -> Triager:
 def create_app(make_triager=triager_from_env) -> FastAPI:
     state: dict = {}
     agent_calls: deque = deque()
+    issues: dict[int, tuple[float, dict]] = {}
+
+    def lookup(number: int) -> dict:
+        cached = issues.get(number)
+        if cached and time.monotonic() - cached[0] < ISSUE_CACHE_SECONDS:
+            return cached[1]
+        issue = fetch_issue(number)
+        if len(issues) >= 500:
+            issues.clear()
+        issues[number] = (time.monotonic(), issue)
+        return issue
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -87,9 +104,11 @@ def create_app(make_triager=triager_from_env) -> FastAPI:
 
     @app.post("/api/triage")
     def triage(request: TriageRequest):
-        title, body = request.title.strip(), request.body
+        title, body, about = request.title.strip(), request.body, {}
         if request.issue:
-            title, body = fetch_issue(request.issue)
+            issue = lookup(request.issue)
+            title, body = issue["title"], issue["body"]
+            about = {"number": request.issue, "filed_at": issue["filed_at"], "closed": issue["closed"]}
         if not title:
             raise HTTPException(422, "Give an issue number or a title")
         triager = state["triager"]
@@ -101,7 +120,7 @@ def create_app(make_triager=triager_from_env) -> FastAPI:
                 raise HTTPException(429, "Agent limit reached. Wait a minute or turn the agent off.")
             agent_calls.append(now)
         try:
-            result = triager.triage(title, body, request.agent)
+            result = triager.triage(title, body, request.agent, **about)
         except LLMError as error:
             print(f"LLM error: {error}", flush=True)
             raise HTTPException(502, "The LLM request failed. Turn the agent off or try later.") from None

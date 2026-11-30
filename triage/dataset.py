@@ -50,7 +50,8 @@ def build(repo_dir: str, issues: list[dict], prs: list[dict]) -> list[dict]:
         gold = sorted(path for path in changed & existing if path.endswith(SOURCE_SUFFIXES))
         if 0 < len(gold) <= MAX_FILES:
             cases.append({"issue": issue["number"], "created_at": issue["created_at"], "title": issue["title"],
-                          "body": issue["body"] or "", "base": base, "files": gold})
+                          "body": issue["body"] or "", "base": base, "files": gold,
+                          "closed_at": issue["closed_at"]})
     return cases
 
 
